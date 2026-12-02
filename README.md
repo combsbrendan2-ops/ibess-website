@@ -13,4 +13,6 @@ npm install
 npm run dev
 ```
 
-Set `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `MONGODB_URI` (see `src/lib/mongodb.ts`) in a `.env.local` file.
+Set `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in a `.env.local` file.
+
+Database: run `supabase/schema.sql` once in the Supabase SQL editor to create the `users`, `team_members`, and `audit_log` tables. The client lives in `src/lib/supabase.ts` and is server-only.

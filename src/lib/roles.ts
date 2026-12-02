@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { UserRole } from '@/types/next-auth';
 
 /**
@@ -134,20 +135,22 @@ export function validateRoles(roles: string[]): UserRole[] {
 export async function wouldRemoveLastAdmin(
   userEmail: string,
   newRoles: UserRole[],
-  db: any
+  supabase: SupabaseClient
 ): Promise<boolean> {
   // If the new roles still include ADMIN, no problem
   if (newRoles.includes('ADMIN')) {
     return false;
   }
-  
+
   // Check if there are other admin users
-  const otherAdmins = await db.collection('users').countDocuments({
-    email: { $ne: userEmail },
-    roles: 'ADMIN'
-  });
-  
-  return otherAdmins === 0;
+  const { count, error } = await supabase
+    .from('users')
+    .select('id', { count: 'exact', head: true })
+    .neq('email', userEmail)
+    .contains('roles', ['ADMIN']);
+  if (error) throw error;
+
+  return (count ?? 0) === 0;
 }
 
 /**
