@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { api } from '@/lib/api-client';
 import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, can, canAssignRole, type Permission, type RoleWithCount } from '@/lib/roles';
 import type { OffRosterPerson, RosterEntry } from '@/lib/types';
+import { PlusIcon, TrashIcon } from '@heroicons/react/20/solid';
 import { Badge, Notice, Panel, buttonClass, formatDate, inputClass, labelClass } from '../ui';
 
 type RosterData = { roster: RosterEntry[]; others: OffRosterPerson[] };
@@ -11,6 +12,9 @@ type AddResult = RosterData & { added: number; updated: number; skipped: string[
 type Person = { email: string; name: string; signedIn: boolean; roleIds: string[]; created_at?: string };
 
 const ALL = '';
+
+/** Toolbar controls: one height and text size for the filter, search and button */
+const control = `${inputClass.replace('py-2.5', 'py-0')} h-10 text-sm`;
 
 export default function RosterManager({
   currentEmail,
@@ -36,6 +40,8 @@ export default function RosterManager({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkRole, setBulkRole] = useState('');
   const [busy, setBusy] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +51,7 @@ export default function RosterManager({
       ]);
       setData(rosterData);
       setRoles(roleData.roles);
+      if (rosterData.roster.length === 0) setFormOpen(true);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     }
@@ -116,6 +123,7 @@ export default function RosterManager({
       setData({ roster: result.roster, others: result.others });
       setSkipped(result.skipped);
       setText(result.skipped.join('\n'));
+      if (result.skipped.length === 0) setFormOpen(false);
       const parts = [
         result.added && `${result.added} added`,
         result.updated && `${result.updated} already on the roster`,
@@ -201,8 +209,8 @@ export default function RosterManager({
 
   // One line per person on wide screens; the columns line up with the header row
   const cols = canAssign
-    ? 'md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_6rem_5.5rem_10rem]'
-    : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_6rem_5.5rem_10rem]';
+    ? 'md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_6rem_5.5rem_7rem]'
+    : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_6rem_5.5rem_7rem]';
   const rowClass = `flex flex-wrap items-center gap-x-3 gap-y-1 px-4 md:grid md:gap-x-4 ${cols}`;
 
   const row = (person: Person, onRoster: boolean) => {
@@ -272,10 +280,15 @@ export default function RosterManager({
               type="button"
               onClick={() => remove(person as RosterEntry)}
               disabled={removing !== null}
-              className={`${buttonClass.quiet} whitespace-nowrap px-2 py-1`}
+              className="inline-flex size-8 items-center justify-center rounded-md text-slate transition-colors hover:bg-alert-soft hover:text-alert disabled:opacity-50"
               aria-label={`Remove ${display} from the roster`}
+              title="Remove from the roster"
             >
-              {removing === person.email ? 'Removing…' : 'Remove'}
+              {removing === person.email ? (
+                <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <TrashIcon aria-hidden className="size-4" />
+              )}
             </button>
           )}
         </div>
@@ -314,14 +327,19 @@ export default function RosterManager({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="roster-heading" className="whitespace-nowrap text-lg font-semibold text-ink">
-              {roster ? `${roster.length} in the cohort` : 'The cohort'}
+              {roster ? `${roster.length} ${roster.length === 1 ? 'person' : 'people'} in the cohort` : 'The cohort'}
             </h2>
-            {roster && roster.length > 0 && <p className="text-sm text-slate">{signedInCount} have signed in</p>}
+            {roster && roster.length > 0 && (
+              <p className="text-sm text-slate">
+                {signedInCount === roster.length ? 'Everyone has' : `${signedInCount} ${signedInCount === 1 ? 'has' : 'have'}`}{' '}
+                signed in
+              </p>
+            )}
           </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <label className="sm:w-48">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <label className="sm:w-44">
               <span className="sr-only">Show people with role</span>
-              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={inputClass}>
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={control}>
                 <option value={ALL}>Everyone</option>
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -330,21 +348,34 @@ export default function RosterManager({
                 ))}
               </select>
             </label>
-            <label className="sm:w-64">
+            <label className="sm:w-60">
               <span className="sr-only">Search the roster</span>
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search name or email"
-                className={inputClass}
+                className={control}
               />
             </label>
+            {canEdit && !formOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFormOpen(true);
+                  requestAnimationFrame(() => textRef.current?.focus());
+                }}
+                className={`${buttonClass.primary} h-10 whitespace-nowrap py-0`}
+              >
+                <PlusIcon aria-hidden className="size-4" />
+                Add people
+              </button>
+            )}
           </div>
         </div>
 
         {canAssign && selected.size > 0 && (
-          <Panel className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <Panel className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
             <p className="text-sm font-medium text-ink sm:mr-auto">
               {selected.size} selected{' '}
               <button type="button" onClick={() => setSelected(new Set())} className="ml-1 text-slate underline underline-offset-4 hover:text-ink">
@@ -353,7 +384,7 @@ export default function RosterManager({
             </p>
             <label className="sm:w-48">
               <span className="sr-only">Role to change</span>
-              <select value={bulkRole} onChange={(e) => setBulkRole(e.target.value)} className={inputClass}>
+              <select value={bulkRole} onChange={(e) => setBulkRole(e.target.value)} className={control}>
                 <option value="">Choose a role</option>
                 {assignable.map((r) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
@@ -361,10 +392,10 @@ export default function RosterManager({
               </select>
             </label>
             <div className="flex gap-2">
-              <button type="button" onClick={() => bulk('add')} disabled={!bulkRole || busy} className={buttonClass.primary}>
+              <button type="button" onClick={() => bulk('add')} disabled={!bulkRole || busy} className={`${buttonClass.primary} h-10 py-0`}>
                 Give role
               </button>
-              <button type="button" onClick={() => bulk('remove')} disabled={!bulkRole || busy} className={buttonClass.secondary}>
+              <button type="button" onClick={() => bulk('remove')} disabled={!bulkRole || busy} className={`${buttonClass.secondary} h-10 py-0`}>
                 Take away
               </button>
             </div>
@@ -423,64 +454,78 @@ export default function RosterManager({
         )}
       </section>
 
-      {canEdit && (
+      {canEdit && formOpen && (
         <form onSubmit={handleAdd} className="order-1">
-          <Panel className="space-y-4 p-6">
-            <h2 className="text-lg font-semibold text-ink">Add people</h2>
-            <div
-              className={`grid gap-4 ${
-                canAssign && assignable.length > 0 ? 'sm:grid-cols-[minmax(0,1fr)_220px]' : ''
-              }`}
-            >
-            <div>
-              <label htmlFor="roster-text" className={labelClass}>
-                One person per line
-              </label>
-              <textarea
-                id="roster-text"
-                rows={6}
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setAddError(null);
-                }}
-                placeholder={'uniqname@umich.edu\nJordan Lee, jlee@umich.edu\nPriya Raman <praman@umich.edu>'}
-                className={`${inputClass} mt-1.5 font-mono text-sm leading-relaxed`}
-              />
-              <p className="mt-1.5 text-sm text-slate">Paste a column from a spreadsheet or a CSV. Names are optional.</p>
+          <Panel className="p-5 sm:p-6">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-lg font-semibold text-ink">Add people</h2>
+              <p className="hidden text-sm text-slate sm:block">Paste a column from a spreadsheet or a CSV. Names are optional.</p>
             </div>
-            {canAssign && assignable.length > 0 && (
-              <fieldset>
-                <legend className={labelClass}>Also give them</legend>
-                <div className="mt-2 space-y-1.5">
-                  {assignable.map((r) => (
-                    <label key={r.id} className="flex cursor-pointer items-center gap-2 text-sm text-graphite">
-                      <input
-                        type="checkbox"
-                        checked={newRoleIds.includes(r.id)}
-                        onChange={() =>
-                          setNewRoleIds((ids) => (ids.includes(r.id) ? ids.filter((i) => i !== r.id) : [...ids, r.id]))
-                        }
-                        className="size-4 accent-ink"
-                      />
-                      {r.name}
-                    </label>
-                  ))}
-                </div>
-                <p className="mt-1.5 text-sm text-slate">Everyone on the roster is a cohort member already.</p>
-              </fieldset>
-            )}
+            <div className={`mt-4 grid gap-x-8 gap-y-4 ${canAssign && assignable.length > 0 ? 'md:grid-cols-[minmax(0,36rem)_auto]' : ''}`}>
+              <div>
+                <label htmlFor="roster-text" className={labelClass}>
+                  Emails, one per line
+                </label>
+                <textarea
+                  ref={textRef}
+                  id="roster-text"
+                  rows={4}
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    setAddError(null);
+                  }}
+                  placeholder={'uniqname@umich.edu\nJordan Lee, jlee@umich.edu\nPriya Raman <praman@umich.edu>'}
+                  className={`${inputClass} mt-1.5 resize-y font-mono text-sm leading-relaxed`}
+                />
+              </div>
+              {canAssign && assignable.length > 0 && (
+                <fieldset>
+                  <legend className={labelClass}>Also give them</legend>
+                  <div className="mt-2 space-y-2">
+                    {assignable.map((r) => (
+                      <label key={r.id} className="flex cursor-pointer items-center gap-2 text-sm text-graphite">
+                        <input
+                          type="checkbox"
+                          checked={newRoleIds.includes(r.id)}
+                          onChange={() =>
+                            setNewRoleIds((ids) => (ids.includes(r.id) ? ids.filter((i) => i !== r.id) : [...ids, r.id]))
+                          }
+                          className="size-4 accent-ink"
+                        />
+                        {r.name}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-2 max-w-56 text-xs text-slate">Everyone on the roster is a cohort member already.</p>
+                </fieldset>
+              )}
             </div>
             {skipped.length > 0 && (
-              <p className="text-sm text-amber">
+              <p className="mt-3 text-sm text-amber">
                 {skipped.length} line{skipped.length === 1 ? '' : 's'} had no valid email and{' '}
                 {skipped.length === 1 ? 'was' : 'were'} left in the box.
               </p>
             )}
-            <p role="alert" className="text-sm text-alert empty:hidden">{addError}</p>
-            <button type="submit" disabled={adding || !text.trim()} className={`${buttonClass.primary} w-full`}>
-              {adding ? 'Adding…' : 'Add to roster'}
-            </button>
+            <p role="alert" className="mt-3 text-sm text-alert empty:hidden">{addError}</p>
+            <div className="mt-4 flex items-center gap-2">
+              <button type="submit" disabled={adding || !text.trim()} className={buttonClass.primary}>
+                {adding ? 'Adding…' : 'Add to roster'}
+              </button>
+              {roster && roster.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormOpen(false);
+                    setAddError(null);
+                    setSkipped([]);
+                  }}
+                  className={buttonClass.quiet}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </Panel>
         </form>
       )}
