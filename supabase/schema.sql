@@ -70,10 +70,12 @@ insert into roles (id, name, description, permissions, is_system, sort_order) va
   ('member', 'Cohort member', 'Everyone on the cohort roster.',
      array['hub.access', 'elections.participate'], true, 0),
   ('exec', 'Executive board', 'Board members. Manage the roster and review applications.',
-     array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review'], false, 10),
+     array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review',
+           'calendar.edit'], false, 10),
   ('admin', 'Admin', 'Full access. Always has every permission.',
      array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review',
-           'elections.manage', 'elections.results', 'roles.assign', 'roles.manage'], true, 1000)
+           'elections.manage', 'elections.results', 'roles.assign', 'roles.manage',
+           'calendar.edit', 'calendar.manage'], true, 1000)
 on conflict (id) do nothing;
 
 -- One-time migration from the old users.roles column (EXEC / ADMIN).
@@ -161,6 +163,69 @@ create table if not exists votes (
 create index if not exists votes_election_idx on votes (election_id);
 
 -- ---------------------------------------------------------------------------
+-- Settings the app keeps for itself (calendar sync state and the like)
+-- ---------------------------------------------------------------------------
+create table if not exists app_settings (
+  key         text primary key,
+  value       jsonb,
+  updated_at  timestamptz not null default now()
+);
+
+-- One-time: give the Executive board role "Edit the calendar" on databases
+-- created before the calendar existed. The marker keeps re-runs from
+-- re-adding it after an admin takes it away.
+do $$
+begin
+  if not exists (select 1 from app_settings where key = 'seed.calendar_permission') then
+    update roles set permissions = array_append(permissions, 'calendar.edit')
+      where id = 'exec' and not ('calendar.edit' = any(permissions));
+    insert into app_settings (key, value) values ('seed.calendar_permission', 'true'::jsonb);
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Event calendar. Optionally kept in two-way sync with a Google Calendar
+-- (see README). Times are stored as instants; all-day events as dates with
+-- an exclusive end date, like Google Calendar. Repeating events store an
+-- iCalendar RRULE and the occurrences that were removed (exdates).
+-- ---------------------------------------------------------------------------
+create table if not exists calendar_events (
+  id              uuid primary key default gen_random_uuid(),
+  title           text not null default '',
+  description     text not null default '',
+  location        text not null default '',
+  all_day         boolean not null default false,
+  start_at        timestamptz,
+  end_at          timestamptz,
+  start_date      date,
+  end_date        date,
+  timezone        text not null default 'America/Detroit',
+  rrule           text,
+  exdates         text[] not null default '{}',
+  color           text,
+  google_event_id text unique,
+  -- Set when this row is one changed appearance of a repeating Google event
+  google_recurring_event_id text,
+  original_start  text,
+  sync_state      text not null default 'pending' check (sync_state in ('pending', 'synced', 'error')),
+  sync_error      text,
+  deleted_at      timestamptz,
+  created_by      text,
+  updated_by      text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  check (
+    (all_day and start_date is not null and end_date is not null)
+    or (not all_day and start_at is not null and end_at is not null)
+  )
+);
+
+create index if not exists calendar_events_start_at_idx on calendar_events (start_at);
+create index if not exists calendar_events_start_date_idx on calendar_events (start_date);
+create index if not exists calendar_events_recurring_idx on calendar_events (google_recurring_event_id);
+create index if not exists calendar_events_sync_idx on calendar_events (sync_state) where sync_state <> 'synced';
+
+-- ---------------------------------------------------------------------------
 -- Audit log of admin actions
 -- ---------------------------------------------------------------------------
 create table if not exists audit_log (
@@ -183,3 +248,5 @@ alter table votes               enable row level security;
 alter table audit_log           enable row level security;
 alter table roles               enable row level security;
 alter table role_assignments    enable row level security;
+alter table app_settings        enable row level security;
+alter table calendar_events     enable row level security;
