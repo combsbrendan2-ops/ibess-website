@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
 import { badRequest, serverError } from '@/lib/session';
-import { isValidEmail } from '@/lib/roster';
+import { isUmichEmail, isValidEmail } from '@/lib/roster';
 import { audit } from '@/lib/audit';
 
 /** Stop accepting new requests if this many are already waiting (spam brake). */
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
   if (!firstName || !lastName) return badRequest('Enter your first and last name.');
   if (firstName.length > MAX_NAME || lastName.length > MAX_NAME) return badRequest('That name is too long.');
   if (!isValidEmail(email)) return badRequest('Enter a valid email address.');
+  if (!isUmichEmail(email)) return badRequest('Use your @umich.edu email address to apply.');
 
   try {
     const supabase = getSupabase();

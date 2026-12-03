@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api-client';
 import { inputClass, labelClass } from '@/components/hub/ui';
+import { isUmichEmail } from '@/lib/roster';
 
 type Result = 'pending' | 'on_roster';
 
@@ -17,6 +18,10 @@ export default function ApplyForm() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!isUmichEmail(email.trim())) {
+      setError('Use your @umich.edu email address to apply.');
+      return;
+    }
     setSending(true);
     setError(null);
     try {

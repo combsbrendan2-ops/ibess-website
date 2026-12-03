@@ -41,6 +41,13 @@ export function isValidEmail(email: string) {
   return email.length <= 254 && EMAIL.test(email);
 }
 
+/** Applications are limited to University of Michigan addresses. */
+export const APPLY_EMAIL_DOMAIN = 'umich.edu';
+
+export function isUmichEmail(email: string) {
+  return email.toLowerCase().endsWith(`@${APPLY_EMAIL_DOMAIN}`);
+}
+
 /**
  * Parse pasted roster text: one person per line, as "email", "Name, email",
  * "email, Name" or "Name <email>". Returns valid entries and the lines it skipped.
