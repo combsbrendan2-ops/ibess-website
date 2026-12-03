@@ -598,7 +598,7 @@ export default function ProfileForm({
 
         <Section title="Clubs" description={adminFields ? 'Other clubs and teams they’re part of.' : 'Other clubs and teams you’re part of.'}>
           <label htmlFor={fieldId('clubs')} className={labelClass}>
-            Add a club from the MaizePages list
+            Add a club
           </label>
           <div className="relative mt-1.5 flex gap-2">
             <div className="relative min-w-0 flex-1">
