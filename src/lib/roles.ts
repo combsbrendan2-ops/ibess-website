@@ -17,12 +17,13 @@ export type Permission =
   | 'elections.manage'
   | 'elections.results'
   | 'roles.assign'
-  | 'roles.manage';
+  | 'roles.manage'
+  | 'hub.tabs.edit';
 
 export type PermissionInfo = {
   label: string;
   description: string;
-  group: 'Membership' | 'Roster' | 'Elections' | 'Roles';
+  group: 'Membership' | 'Roster' | 'Elections' | 'Roles' | 'Hub content';
   /** Permissions that come with this one, so the pages it unlocks are reachable. */
   implies: Permission[];
 };
@@ -82,11 +83,17 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
     group: 'Roles',
     implies: ['hub.access'],
   },
+  'hub.tabs.edit': {
+    label: 'Edit hub tabs',
+    description: 'Create and edit hub tabs, post announcements and links, and choose which roles see each tab.',
+    group: 'Hub content',
+    implies: ['hub.access'],
+  },
 };
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
-export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Roles'] as const;
+export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Roles', 'Hub content'] as const;
 
 export const ADMIN_ROLE_ID = 'admin';
 export const MEMBER_ROLE_ID = 'member';

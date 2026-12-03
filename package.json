@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "start:default": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --import tsx --test src/lib/*.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
