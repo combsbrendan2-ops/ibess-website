@@ -235,12 +235,20 @@ function ElectionPanel({ election, onChanged }: { election: Election; onChanged:
     }
   }
 
+  const isDraft = election.status === 'draft';
+  const [confirming, setConfirming] = useState(false);
+  const [typedTitle, setTypedTitle] = useState('');
+  const candidateCount = election.positions.reduce((n, p) => n + p.candidates.length, 0);
+
   async function remove() {
-    if (!window.confirm(`Delete the draft “${election.title}”? This can’t be undone.`)) return;
+    if (isDraft && !window.confirm(`Delete the draft “${election.title}”? This can’t be undone.`)) return;
     setBusy(true);
     try {
-      await api(`/api/admin/elections/${election.id}`, { method: 'DELETE' });
-      toast.success('Draft deleted');
+      await api(`/api/admin/elections/${election.id}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ confirmTitle: typedTitle }),
+      });
+      toast.success(`${election.title} deleted`);
       await onChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -262,11 +270,15 @@ function ElectionPanel({ election, onChanged }: { election: Election; onChanged:
             {election.description && <p className="mt-1 max-w-2xl text-slate">{election.description}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
-            {election.status === 'draft' && (
-              <button type="button" disabled={busy} onClick={remove} className={buttonClass.danger}>
-                Delete draft
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => (isDraft ? remove() : setConfirming((c) => !c))}
+              aria-expanded={isDraft ? undefined : confirming}
+              className={buttonClass.danger}
+            >
+              {isDraft ? 'Delete draft' : 'Delete election'}
+            </button>
             {previous && (
               <button
                 type="button"
@@ -285,6 +297,52 @@ function ElectionPanel({ election, onChanged }: { election: Election; onChanged:
           </div>
         </div>
         <PhaseTrack status={election.status} />
+        {confirming && !isDraft && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              remove();
+            }}
+            className="space-y-3 rounded-lg border border-alert/30 bg-alert-soft/40 p-4"
+          >
+            <p className="text-sm text-graphite">
+              This permanently deletes the election, its {election.positions.length} position
+              {election.positions.length === 1 ? '' : 's'}, {candidateCount} candidac
+              {candidateCount === 1 ? 'y' : 'ies'} and every ballot cast. Members won’t see it anymore.
+            </p>
+            <div>
+              <label htmlFor={`confirm-${election.id}`} className={labelClass}>
+                Type <span className="font-semibold">{election.title}</span> to confirm
+              </label>
+              <input
+                id={`confirm-${election.id}`}
+                value={typedTitle}
+                onChange={(e) => setTypedTitle(e.target.value)}
+                autoComplete="off"
+                className={`${inputClass} mt-1.5 sm:max-w-sm`}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                disabled={busy || typedTitle.trim() !== election.title.trim()}
+                className={buttonClass.danger}
+              >
+                {busy ? 'Deleting…' : 'Delete election'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirming(false);
+                  setTypedTitle('');
+                }}
+                className={buttonClass.quiet}
+              >
+                Keep it
+              </button>
+            </div>
+          </form>
+        )}
         {pending > 0 && (
           <p className="text-sm text-amber">
             {pending} candidac{pending === 1 ? 'y is' : 'ies are'} waiting for approval. Only approved candidates appear on the ballot.
@@ -297,9 +355,11 @@ function ElectionPanel({ election, onChanged }: { election: Election; onChanged:
           <div key={position.id} className="px-6 py-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-semibold text-ink">{position.title}</h3>
-              <span className="text-sm text-slate">
-                {position.totalVotes ?? 0} vote{position.totalVotes === 1 ? '' : 's'} so far
-              </span>
+              {typeof position.totalVotes === 'number' && (
+                <span className="text-sm text-slate">
+                  {position.totalVotes} vote{position.totalVotes === 1 ? '' : 's'} so far
+                </span>
+              )}
             </div>
 
             {position.candidates.length === 0 ? (

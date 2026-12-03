@@ -48,12 +48,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 }
 
-/** Delete a draft election. Published elections are kept for the record. */
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+/**
+ * Delete an election with its positions, candidacies and ballots.
+ * Drafts delete straight away. Once an election has been published, the
+ * request must repeat its title (body: { confirmTitle }) so a stray click
+ * can't erase candidates and votes.
+ */
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const guard = await requireUser('elections.manage');
   if (guard.response) return guard.response;
   const { user } = guard;
   const { id } = await params;
+  const body = await request.json().catch(() => ({}));
 
   try {
     const supabase = getSupabase();
@@ -64,13 +70,30 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
       .maybeSingle();
     if (findError) throw findError;
     if (!current) return NextResponse.json({ ok: true });
+
     if (current.status !== 'draft') {
-      return NextResponse.json({ error: 'Only draft elections can be deleted.' }, { status: 409 });
+      const typed = typeof body.confirmTitle === 'string' ? body.confirmTitle.trim() : '';
+      if (typed !== current.title.trim()) {
+        return badRequest('Type the election’s title exactly to confirm deleting it.');
+      }
     }
 
+    const [candidatesRes, votesRes] = await Promise.all([
+      supabase.from('exec_applications').select('id', { count: 'exact', head: true }).eq('election_id', id),
+      supabase.from('votes').select('id', { count: 'exact', head: true }).eq('election_id', id),
+    ]);
+    if (candidatesRes.error) throw candidatesRes.error;
+    if (votesRes.error) throw votesRes.error;
+
+    // Positions, candidacies and votes go with it (on delete cascade)
     const { error } = await supabase.from('elections').delete().eq('id', id);
     if (error) throw error;
-    await audit(user.email, 'election.deleted', 'election', id, { title: current.title });
+    await audit(user.email, 'election.deleted', 'election', id, {
+      title: current.title,
+      status: current.status,
+      candidacies: candidatesRes.count ?? 0,
+      votes: votesRes.count ?? 0,
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return serverError(error);
