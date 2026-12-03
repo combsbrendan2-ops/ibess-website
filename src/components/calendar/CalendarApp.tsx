@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, QuestionMarkCircleIcon } from '@heroicons/react/20/solid';
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, QuestionMarkCircleIcon } from '@heroicons/react/20/solid';
 import { api } from '@/lib/api-client';
 import { addDays, civilToDayNumber, daysInMonth, isCivilString, parseCivil, weekdayOf } from '@/lib/calendar/time';
 import type { CalendarEventInput, CalendarOccurrence, EditScope } from '@/lib/calendar/types';
@@ -394,6 +394,18 @@ export default function CalendarApp({ canEdit, canManage }: { canEdit: boolean; 
             </button>
           ))}
         </div>
+        {subscribeUrl && (
+          <a
+            href={subscribeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Add this calendar to your own Google Calendar"
+            className="inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-md border border-rule bg-panel text-sm font-semibold text-graphite transition-colors hover:border-graphite xl:px-4"
+          >
+            <CalendarDaysIcon className="size-5 text-cobalt" aria-hidden />
+            <span className="sr-only xl:not-sr-only">Add to Google Calendar</span>
+          </a>
+        )}
         <button
           type="button"
           onClick={() => setUi({ kind: 'shortcuts' })}
@@ -432,16 +444,11 @@ export default function CalendarApp({ canEdit, canManage }: { canEdit: boolean; 
               if (view === 'schedule') setView('week');
             }}
           />
-          <div className="space-y-2 border-t border-rule pt-4 text-sm">
-            {subscribeUrl && (
-              <a href={subscribeUrl} target="_blank" rel="noopener noreferrer" className="block font-semibold text-cobalt hover:underline">
-                Add to my Google Calendar
-              </a>
-            )}
-            {canManage && (
+          {canManage && (
+            <div className="border-t border-rule pt-4 text-sm">
               <Link href="/hub/admin/calendar" className="block text-slate hover:text-ink hover:underline">Google Calendar sync</Link>
-            )}
-          </div>
+            </div>
+          )}
           {!canEdit && (
             <p className="text-sm text-slate">
               The executive board keeps this calendar up to date. Click an event for details.
