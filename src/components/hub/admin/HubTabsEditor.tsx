@@ -199,7 +199,16 @@ export default function HubTabsEditor({ initialTab }: { initialTab?: string }) {
               roles={otherRoles}
               busy={busy}
               onRename={(title) => patchTab(tab.id, { title }, 'Tab renamed')}
-              onVisibility={(ids) => patchTab(tab.id, { visibleRoleIds: ids })}
+              onVisibility={(ids) => {
+                // Tick at once; the server's answer replaces it (or reload on failure)
+                setState((s) =>
+                  s ? { ...s, tabs: s.tabs.map((t) => (t.id === tab.id ? { ...t, visible_role_ids: ids } : t)) } : s
+                );
+                return patchTab(tab.id, { visibleRoleIds: ids }).catch((err) => {
+                  load();
+                  throw err;
+                });
+              }}
             />
           ) : (
             <div>
