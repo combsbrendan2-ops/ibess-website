@@ -3,6 +3,7 @@ import HubNav from '@/components/hub/HubNav';
 import { getCurrentUser } from '@/lib/session';
 import { can } from '@/lib/roles';
 import { Notice } from '@/components/hub/ui';
+import { visibleTabsFor } from '@/lib/hub-tabs-db';
 
 export const metadata = { title: { default: 'Member hub', template: '%s | IBESS' } };
 
@@ -22,10 +23,17 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     );
   }
 
+  const tabs = await visibleTabsFor(user.roleIds).catch((error) => {
+    console.error('Could not load hub tabs:', error);
+    return [];
+  });
+
   return (
     <div className="mx-auto grid grid-cols-[minmax(0,1fr)] gap-8 px-5 py-8 sm:px-8 lg:px-12 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
       {/* Plays once when the hub first loads; the layout stays mounted between hub pages */}
-      <HubNav roleNames={user.roleNames} permissions={user.permissions} name={user.name} email={user.email} />
+      <HubNav
+        tabs={tabs.map((t) => ({ id: t.id, title: t.title }))}
+        roleNames={user.roleNames} permissions={user.permissions} name={user.name} email={user.email} />
       <main className="hub-enter min-w-0" style={{ '--enter-delay': '90ms' } as React.CSSProperties}>
         {children}
       </main>

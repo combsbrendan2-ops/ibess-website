@@ -3,7 +3,13 @@ import { getSupabase } from '@/lib/supabase';
 import { badRequest, forbidden, requireUser, serverError } from '@/lib/session';
 import { audit } from '@/lib/audit';
 import { listRoles, listRolesWithCounts } from '@/lib/access';
-import { ADMIN_ROLE_ID, holdsAll, normalizePermissions, rolePermissions } from '@/lib/roles';
+import { ADMIN_ROLE_ID, can, holdsAll, normalizePermissions, rolePermissions } from '@/lib/roles';
+import { listTabs, setRoleTabs, tabIdsForRole } from '@/lib/hub-tabs-db';
+
+const tabSummary = async () =>
+  (await listTabs()).map((t) => ({ id: t.id, title: t.title, visible_role_ids: t.visible_role_ids }));
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 import {
   changedPermissions,
   cleanRoleText,
@@ -47,6 +53,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     const supabase = getSupabase();
+
+    // Which hub tabs this role can see (stored on each tab)
+    let tabIds: string[] | null = null;
+    if (body.tabIds !== undefined && role.id !== ADMIN_ROLE_ID) {
+      const wanted = Array.isArray(body.tabIds)
+        ? body.tabIds.filter((t: unknown): t is string => typeof t === 'string')
+        : [];
+      const current = tabIdsForRole(await listTabs(supabase), id);
+      if (!sameSet(current, wanted)) {
+        if (!can(user.permissions, 'hub.tabs.edit')) {
+          return forbidden('Changing which hub tabs a role sees needs the “Edit hub tabs” permission.');
+        }
+        tabIds = wanted;
+      }
+    }
+
     const { error } = await supabase.from('roles').update(update).eq('id', id);
     if (error) {
       if (isUniqueViolation(error)) {
@@ -55,11 +77,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       throw error;
     }
 
+    if (tabIds) await setRoleTabs(id, tabIds, supabase);
+
     await audit(user.email, 'role.updated', 'role', id, {
       name: text.name ?? role.name,
       ...(changed.length ? { from: role.permissions, to: update.permissions, changed } : {}),
+      ...(tabIds ? { tabIds } : {}),
     });
-    return NextResponse.json({ roles: await listRolesWithCounts(supabase) });
+    return NextResponse.json({ roles: await listRolesWithCounts(supabase), tabs: await tabSummary() });
   } catch (error) {
     return serverError(error);
   }
@@ -83,9 +108,11 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     const supabase = getSupabase();
     const { error } = await supabase.from('roles').delete().eq('id', id);
     if (error) throw error;
+    // Tabs keep role ids in an array, so nothing cascades: remove it here
+    await setRoleTabs(id, [], supabase);
 
     await audit(user.email, 'role.deleted', 'role', id, { name: role.name, permissions: role.permissions });
-    return NextResponse.json({ roles: await listRolesWithCounts(supabase) });
+    return NextResponse.json({ roles: await listRolesWithCounts(supabase), tabs: await tabSummary() });
   } catch (error) {
     return serverError(error);
   }

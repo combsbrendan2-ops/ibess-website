@@ -5,13 +5,19 @@ import { audit } from '@/lib/audit';
 import { listRolesWithCounts } from '@/lib/access';
 import { ADMIN_ROLE_ID, normalizePermissions } from '@/lib/roles';
 import { cleanRoleText, escalationError, isUniqueViolation, missingPermissions } from '@/lib/role-admin';
+import { can } from '@/lib/roles';
+import { listTabs, setRoleTabs } from '@/lib/hub-tabs-db';
+
+const tabSummary = async () =>
+  (await listTabs()).map((t) => ({ id: t.id, title: t.title, visible_role_ids: t.visible_role_ids }));
 
 /** Every role with its permissions and how many people hold it. */
 export async function GET() {
   const guard = await requireUser(['roster.view', 'roles.assign', 'roles.manage']);
   if (guard.response) return guard.response;
   try {
-    return NextResponse.json({ roles: await listRolesWithCounts() });
+    const [roles, tabs] = await Promise.all([listRolesWithCounts(), tabSummary()]);
+    return NextResponse.json({ roles, tabs });
   } catch (error) {
     return serverError(error);
   }
@@ -31,6 +37,11 @@ export async function POST(request: Request) {
 
   const missing = missingPermissions(user.permissions, permissions);
   if (missing.length) return escalationError(missing);
+
+  const tabIds = Array.isArray(body.tabIds) ? body.tabIds.filter((id: unknown): id is string => typeof id === 'string') : [];
+  if (tabIds.length && !can(user.permissions, 'hub.tabs.edit')) {
+    return NextResponse.json({ error: 'Choosing hub tabs needs the “Edit hub tabs” permission.' }, { status: 403 });
+  }
 
   try {
     const supabase = getSupabase();
@@ -60,8 +71,10 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    await audit(user.email, 'role.created', 'role', created.id, { name: text.name, permissions });
-    return NextResponse.json({ roles: await listRolesWithCounts(supabase), id: created.id });
+    if (tabIds.length) await setRoleTabs(created.id, tabIds, supabase);
+
+    await audit(user.email, 'role.created', 'role', created.id, { name: text.name, permissions, tabIds });
+    return NextResponse.json({ roles: await listRolesWithCounts(supabase), tabs: await tabSummary(), id: created.id });
   } catch (error) {
     return serverError(error);
   }

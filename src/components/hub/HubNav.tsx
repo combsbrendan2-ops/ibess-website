@@ -7,11 +7,13 @@ import { can, type Permission } from '@/lib/roles';
 type Item = { href: string; label: string; newTab?: boolean };
 
 export default function HubNav({
+  tabs,
   roleNames,
   permissions,
   name,
   email,
 }: {
+  tabs: { id: string; title: string }[];
   roleNames: string[];
   permissions: Permission[];
   name: string;
@@ -23,6 +25,7 @@ export default function HubNav({
     { href: '/hub', label: 'Overview' },
     { href: '/calendar', label: 'Calendar', newTab: true },
     ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
+    ...tabs.map((tab) => ({ href: `/hub/tabs/${tab.id}`, label: tab.title })),
   ];
 
   const adminItems: Item[] = [
@@ -31,6 +34,7 @@ export default function HubNav({
     ...(can(permissions, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
     ...(can(permissions, 'calendar.manage') ? [{ href: '/hub/admin/calendar', label: 'Calendar sync' }] : []),
     ...(can(permissions, 'roles.manage') ? [{ href: '/hub/admin/roles', label: 'Roles' }] : []),
+    ...(can(permissions, 'hub.tabs.edit') ? [{ href: '/hub/admin/tabs', label: 'Hub tabs' }] : []),
   ];
 
   const link = (item: Item) => {
