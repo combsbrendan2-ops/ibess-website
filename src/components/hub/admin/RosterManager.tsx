@@ -234,15 +234,20 @@ export default function RosterManager({
 
   // One line per person on wide screens; the columns line up with the header row
   const cols = canAssign
-    ? 'md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_7rem_minmax(0,1fr)_6rem_5.5rem_7rem]'
-    : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_7rem_minmax(0,1fr)_6rem_5.5rem_7rem]';
+    ? 'md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_6rem_5.5rem_9.5rem] lg:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_6rem_minmax(0,1fr)_6rem_5.5rem_9.5rem]'
+    : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_6rem_5.5rem_9.5rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_6rem_minmax(0,1fr)_6rem_5.5rem_9.5rem]';
   const rowClass = `flex flex-wrap items-center gap-x-3 gap-y-1 px-4 md:grid md:gap-x-4 ${cols}`;
 
   const editRow = (person: Person) => {
     if (!editing) return null;
     return (
       <li key={`edit-${person.email}`} className="px-4 py-4 hover:bg-transparent">
-        <form onSubmit={saveEdit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto]">
+        <form
+          onSubmit={saveEdit}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !savingEdit) setEditing(null);
+          }}
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto]">
           <label className="min-w-0 space-y-1.5">
             <span className={labelClass}>Name</span>
             <input
@@ -256,7 +261,7 @@ export default function RosterManager({
           </label>
           <div className="min-w-0 space-y-1.5">
             <span className={labelClass}>Email</span>
-            <p className="truncate py-2 text-sm text-slate" title="Emails can’t be changed. Remove and re-add the person instead.">
+            <p className="truncate py-2 text-sm text-slate" title={person.email}>
               {person.email}
             </p>
           </div>
@@ -281,6 +286,9 @@ export default function RosterManager({
               Cancel
             </button>
           </div>
+          <p className="text-xs text-slate sm:col-span-2 lg:col-span-4">
+            Emails can’t be changed because they’re how people sign in. To use a different email, remove the person and add them again.
+          </p>
           {editError && (
             <p role="alert" className="text-sm text-alert sm:col-span-2 lg:col-span-4">{editError}</p>
           )}
@@ -311,8 +319,8 @@ export default function RosterManager({
         <p className="w-full min-w-0 truncate text-slate md:w-auto" title={person.email}>
           {person.email}
         </p>
-        <p className="whitespace-nowrap text-slate">
-          {person.grade_level ?? <span className="text-slate/70">—</span>}
+        <p className={`whitespace-nowrap text-slate md:hidden lg:block ${person.grade_level ? '' : 'hidden lg:block'}`}>
+          {person.grade_level ?? <span aria-label="No grade level">—</span>}
         </p>
         <div className={`min-w-0 flex-wrap gap-1 ${personRoles.length > 0 ? 'flex' : 'hidden md:flex'}`}>
           {personRoles.length > 0 ? (
@@ -360,7 +368,7 @@ export default function RosterManager({
               type="button"
               onClick={() => startEdit(person)}
               disabled={editing !== null || removing !== null}
-              className="inline-flex size-8 items-center justify-center rounded-md text-slate transition-colors hover:bg-mist hover:text-ink disabled:opacity-50"
+              className="inline-flex size-10 items-center justify-center rounded-md text-ink transition-colors hover:bg-mist disabled:opacity-50 md:size-8"
               aria-label={`Edit ${display}`}
               title="Edit name or grade level"
             >
@@ -372,7 +380,7 @@ export default function RosterManager({
               type="button"
               onClick={() => remove(person as RosterEntry)}
               disabled={removing !== null}
-              className="inline-flex size-8 items-center justify-center rounded-md text-slate transition-colors hover:bg-alert-soft hover:text-alert disabled:opacity-50"
+              className="inline-flex size-10 items-center justify-center rounded-md text-slate transition-colors hover:bg-alert-soft hover:text-alert disabled:opacity-50 md:size-8"
               aria-label={`Remove ${display} from the roster`}
               title="Remove from the roster"
             >
@@ -404,7 +412,7 @@ export default function RosterManager({
         ))}
       <span>Name</span>
       <span>Email</span>
-      <span>Grade</span>
+      <span className="hidden lg:inline">Grade</span>
       <span>Roles</span>
       <span>Added</span>
       <span>Status</span>
