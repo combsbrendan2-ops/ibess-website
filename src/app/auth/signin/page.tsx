@@ -50,6 +50,12 @@ function SignInContent() {
             {pending === 'google' ? 'Opening Google…' : 'Continue with Google'}
           </button>
 
+          <p className="mt-4 text-center text-xs leading-relaxed text-slate">
+            By signing in, you agree to our{' '}
+            <Link href="/terms" className="underline underline-offset-4 hover:text-ink">Terms of use</Link> and{' '}
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-ink">Privacy policy</Link>.
+          </p>
+
           {process.env.NODE_ENV === 'development' && (
             <div className="mt-8 border-t border-rule pt-6">
               <p className="text-sm font-medium text-graphite">Local development sign-in</p>

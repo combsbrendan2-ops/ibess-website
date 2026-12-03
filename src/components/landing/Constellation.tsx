@@ -107,10 +107,6 @@ export default function Constellation() {
           <ContactLink className="text-sm text-white/60 transition-colors hover:text-white" />
         </div>
       </div>
-
-      <p className="pointer-events-none absolute right-5 top-5 max-w-[14rem] text-right text-sm text-white/40 sm:right-8">
-        {SITE.cohortSize} points, one for each of us. Move the cursor to connect them.
-      </p>
     </div>
   );
 }

@@ -129,6 +129,12 @@ export default function ApplyForm() {
               >
                 {sending ? 'Sending…' : 'Send application'}
               </button>
+
+              <p className="mt-4 text-center text-xs leading-relaxed text-slate">
+                Your name and email are used only to review your application. See our{' '}
+                <Link href="/privacy" className="underline underline-offset-4 hover:text-ink">Privacy policy</Link> and{' '}
+                <Link href="/terms" className="underline underline-offset-4 hover:text-ink">Terms of use</Link>.
+              </p>
             </form>
           )}
         </div>
