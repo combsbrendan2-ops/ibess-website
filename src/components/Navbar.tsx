@@ -16,7 +16,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-ink text-white">
-      <div className="mx-auto flex h-16 max-w-[100rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+      <div className="mx-auto flex h-16 items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
         <Link href="/" className="font-wide text-xl font-extrabold tracking-tight" aria-label="IBESS home">
           IBESS
         </Link>
