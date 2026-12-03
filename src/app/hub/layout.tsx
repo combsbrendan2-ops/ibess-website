@@ -1,10 +1,14 @@
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import HubNav from '@/components/hub/HubNav';
 import PreviewBanner from '@/components/hub/PreviewBanner';
 import { getCurrentUser } from '@/lib/session';
 import { can } from '@/lib/roles';
 import { Notice } from '@/components/hub/ui';
 import { visibleTabsFor } from '@/lib/hub-tabs-db';
+import ProfileBanner from '@/components/members/ProfileBanner';
+import { loadOnboarding } from '@/lib/onboarding';
+import { onboardingGate } from '@/lib/profile';
 
 export const metadata = { title: { default: 'Member hub', template: '%s | IBESS' } };
 
@@ -30,6 +34,12 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     );
   }
 
+  const { mode, missing } = await loadOnboarding(user.email);
+  const pathname = (await headers()).get('x-pathname') ?? '';
+  const gate = onboardingGate({ mode, missing, pathname, canEditRoster: can(user.permissions, 'roster.edit') });
+  if (gate === 'redirect') redirect('/hub/profile?required=1');
+  const onProfilePage = pathname === '/hub/profile' || pathname.startsWith('/hub/profile/');
+
   const tabs = await visibleTabsFor(user.roleIds).catch((error) => {
     console.error('Could not load hub tabs:', error);
     return [];
@@ -49,7 +59,10 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           isAdmin={user.isAdmin}
         />
         {/* Each section's entrance runs from hub/template.tsx, so it replays on every switch */}
-        <main className="min-w-0">{children}</main>
+        <main className="min-w-0">
+          {gate === 'banner' && !onProfilePage && <ProfileBanner missing={missing} />}
+          {children}
+        </main>
       </div>
     </>
   );

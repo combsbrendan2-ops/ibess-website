@@ -255,3 +255,10 @@ export function standing(gradYear: number | null, alumni: boolean, now: Date = n
 export function isStatusOnlyBody(rest: Record<string, unknown>): boolean {
   return Object.keys(rest).every((k) => k === 'grad_year');
 }
+
+/** Labels for the banner and the required notice, e.g. "Photo, Major and Graduation year". */
+export function bannerFields(missing: RequiredField[]): string {
+  const labels = REQUIRED_FIELD_KEYS.filter((f) => missing.includes(f.key)).map((f) => f.label);
+  if (labels.length <= 1) return labels.join('');
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}

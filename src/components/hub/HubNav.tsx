@@ -27,6 +27,7 @@ export default function HubNav({
     { href: '/hub', label: 'Overview' },
     { href: '/hub/calendar', label: 'Calendar' },
     { href: '/hub/members', label: 'Members' },
+    { href: '/hub/profile', label: 'My profile' },
     ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
     ...tabs.map((tab) => ({ href: `/hub/tabs/${tab.id}`, label: tab.title })),
   ];
@@ -59,8 +60,10 @@ export default function HubNav({
   return (
     <aside className="hub-enter min-w-0 lg:sticky lg:top-24 lg:self-start">
       <div className="hidden border-b border-rule pb-5 lg:block">
-        <p className="truncate font-semibold text-ink">{name || email}</p>
-        <p className="truncate text-sm text-slate">{email}</p>
+        <Link href="/hub/profile" className="block rounded-md hover:text-graphite">
+          <p className="truncate font-semibold text-ink">{name || email}</p>
+          <p className="truncate text-sm text-slate">{email}</p>
+        </Link>
         {roleNames.length > 0 && <p className="mt-2 text-sm text-slate">{roleNames.join(', ')}</p>}
       </div>
 

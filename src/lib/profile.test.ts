@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  bannerFields,
   checkPhotoUpload,
   cleanProfile,
   isStatusOnlyBody,
@@ -193,4 +194,11 @@ test('sniffImageType reads JPEG, PNG and WebP signatures and rejects others', ()
   assert.equal(sniffImageType(new TextEncoder().encode('GIF89a......')), null);
   assert.equal(sniffImageType(new TextEncoder().encode('<html><script>')), null);
   assert.equal(sniffImageType(new Uint8Array([])), null);
+});
+
+test('bannerFields lists labels in field order', () => {
+  assert.equal(bannerFields([]), '');
+  assert.equal(bannerFields(['photo']), 'Photo');
+  assert.equal(bannerFields(['majors', 'grad_year']), 'Graduation year and Major');
+  assert.equal(bannerFields(['linkedin', 'photo', 'majors']), 'Photo, Major and LinkedIn');
 });

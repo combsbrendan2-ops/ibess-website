@@ -8,12 +8,14 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 - **Member login** (`src/app/auth/signin/page.tsx`): Google sign-in. Only emails on the cohort roster can sign in, plus `ADMIN_EMAILS` and anyone holding a role that includes “Open the member hub”.
 - **Member hub** (`src/app/hub`):
   - Overview, with a **Calendar** panel showing the next 7 days. Clicking its header opens the full calendar.
+  - **Members** (`/hub/members`): the cohort directory with photos, majors, clubs and experience, plus search and filters. Members can hide their email or LinkedIn from other members. Hidden profiles, roles and sign-in status are only shown to people who can see the roster.
+  - **My profile** (`/hub/profile`): edit your own photo, major, clubs, experience, field interests and LinkedIn. You can set your class year only while it is blank; after that, ask a board member to change it. Names come from Google sign-in and aren't edited here.
   - Board elections: run for a position and vote
   - Custom tabs (`/hub/tabs/[id]`): announcements and links the board posts, shown to the roles chosen for each tab
 - **Calendar** (`/hub/calendar`, a section of the hub; the overview's Calendar panel links to it): day, week, month and schedule views that work like Google Calendar. Editors click or drag on the grid to create an event, drag events to move them, drag their bottom edge to change the length, and use the full editor for location, description, color and repeats (including “this event / this and following / all events”). Keyboard shortcuts match Google Calendar (`C`, `T`, `D`/`W`/`M`/`A`, `J`/`K`, `E`, `Delete`, `?`). Members see everything and can add any event to their own Google Calendar.
 - **Board tools** (`src/app/hub/admin`):
   - Applications: approve or deny requests to join
-  - Cohort roster: add people (paste one per line), remove them, and give or take away roles (one person or many at once)
+  - Members (`/hub/members`, replaces the old Cohort roster): add people (paste one per line), remove them, and give or take away roles (one person or many at once). With “Edit the roster” the board can also edit anyone's profile, hide a profile from the directory, set a person's class year, override alumni status, and choose the onboarding mode and which profile fields are required.
   - Run elections: create elections and positions, approve candidates, open and close voting, delete elections (published ones need their title typed to confirm)
   - Roles: create, rename and delete roles, and choose each role's permissions and which hub tabs it sees
   - Hub tabs: create, rename, reorder and delete tabs; post, edit, reorder and delete announcements and links on them and on Overview; choose which roles see each tab
@@ -27,8 +29,8 @@ Permissions are fixed in code (`src/lib/roles.ts`) because each one matches chec
 | --- | --- |
 | Open the member hub | Sign in and see the hub |
 | Run and vote in elections | Apply for a position and vote |
-| See the roster | Read the cohort list and everyone's roles |
-| Edit the roster | Add or remove emails |
+| See the roster | See everyone's roles, sign-in status and hidden profiles |
+| Edit the roster | Add or remove emails, edit anyone's profile, hide profiles, set class year and alumni status |
 | Review applications | Approve or deny join requests |
 | Run elections | Create elections, approve candidates, open and close voting |
 | See live results | Vote counts before an election closes |
@@ -41,9 +43,12 @@ Permissions are fixed in code (`src/lib/roles.ts`) because each one matches chec
 Built-in roles:
 
 - **Cohort member**: everyone on the roster holds it automatically. Removing someone from the roster takes it away on their next request.
+- **Alumni**: the directory and your own profile (“Open the member hub”). A person counts as an alum automatically on June 1 of their class year, or sooner if the board sets their alumni status to Alumni. Setting it to Member keeps someone a member after June 1. Alumni lose only the Cohort member role: board roles they hold still apply.
 - **Admin**: always has every permission and can't be deleted. Nobody can take Admin from the last admin. Emails in `ADMIN_EMAILS` are always admins.
 
 The setup also creates **Executive board** (edit the roster, review applications, and edit the calendar). It can be edited or deleted like any custom role. To let another role edit the calendar, give it “Edit the calendar” on the Roles page.
+
+Onboarding: the board chooses whether members are reminded to finish their profile (default), required to finish it before using the rest of the hub, or left alone, and which fields count (default: photo, major and graduation year). People who can edit the roster are never blocked.
 
 Nobody can give more access than they have: assigning a role, or adding or removing a permission on a role, needs every permission involved. Access is re-checked on every request, so changes apply on each person's next page load.
 
@@ -63,7 +68,7 @@ Connecting sends every hub event to Google and brings Google's events in. After 
 
 ## Setup
 
-1. Create a Supabase project and run `supabase/schema.sql` in its SQL editor. (Re-run it after pulling changes that touch it; it's safe to re-run.)
+1. Create a Supabase project and run `supabase/schema.sql` in its SQL editor. It also creates the public `headshots` storage bucket for profile photos. (Re-run it after pulling changes that touch it; it's safe to re-run.)
 2. Create a Google OAuth client with the redirect URI `http://localhost:3001/api/auth/callback/google` (plus your production URL).
 3. Copy `.env.example` to `.env.local` and fill it in. Put your own email in `ADMIN_EMAILS` so you can sign in and add the roster.
 4. Run:
