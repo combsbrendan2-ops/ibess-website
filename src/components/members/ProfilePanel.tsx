@@ -3,7 +3,7 @@ import { useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowTopRightOnSquareIcon, EnvelopeIcon, XMarkIcon } from '@heroicons/react/20/solid';
 import type { DirectoryPerson } from '@/lib/types';
-import { MAJORS } from '@/lib/profile';
+import { LINKEDIN_RE, MAJORS } from '@/lib/profile';
 import { useFocusTrap } from '@/components/calendar/overlays';
 import { Badge } from '@/components/hub/ui';
 import Avatar from './Avatar';
@@ -41,6 +41,7 @@ export default function ProfilePanel({
   // Current roles first, keeping the stored order otherwise
   const experiences = [...person.experiences].sort((a, b) => Number(b.is_current) - Number(a.is_current));
   const titleId = 'profile-panel-title';
+  const linkedin = LINKEDIN_RE.test(person.linkedin_url) ? person.linkedin_url : '';
 
   return createPortal(
     <div
@@ -77,7 +78,7 @@ export default function ProfilePanel({
               {person.name}
             </h2>
             {cls && <p className="mt-1 text-slate">{cls}</p>}
-            {(person.email || person.linkedin_url) && (
+            {(person.email || linkedin) && (
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {person.email && (
                   <a
@@ -88,9 +89,9 @@ export default function ProfilePanel({
                     <span className="break-all">{person.email}</span>
                   </a>
                 )}
-                {person.linkedin_url && (
+                {linkedin && (
                   <a
-                    href={person.linkedin_url}
+                    href={linkedin}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-md border border-rule px-3 py-2 text-sm font-semibold text-graphite hover:border-graphite"

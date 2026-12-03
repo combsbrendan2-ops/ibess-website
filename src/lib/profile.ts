@@ -59,7 +59,8 @@ export const ONBOARDING_MODES: { value: DirectorySettings['onboarding_mode']; la
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const FORBIDDEN_KEYS = ['email', 'hidden', 'name', 'roleIds', 'alumni_override'];
-const LINKEDIN_RE = /^https:\/\/(www\.)?linkedin\.com\//;
+/** A LinkedIn profile URL; checked on save and again before rendering a link. */
+export const LINKEDIN_RE = /^https:\/\/(www\.)?linkedin\.com\//;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 

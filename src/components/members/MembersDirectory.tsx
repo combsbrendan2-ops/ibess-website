@@ -92,7 +92,8 @@ export default function MembersDirectory({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [openEmail, setOpenEmail] = useState<string | null>(null);
+  // People are identified by their index in the loaded list: hidden emails come back as '', so email isn't unique
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   const cardRef = useRef<HTMLButtonElement | null>(null);
 
   const load = useCallback(async () => {
@@ -118,7 +119,10 @@ export default function MembersDirectory({
   }, [people]);
 
   const shown = useMemo(
-    () => people.filter((p) => matchesFilters(p, filters) && matchesQuery(p, query)),
+    () =>
+      people
+        .map((person, index) => ({ person, index }))
+        .filter(({ person }) => matchesFilters(person, filters) && matchesQuery(person, query)),
     [people, filters, query]
   );
 
@@ -129,9 +133,9 @@ export default function MembersDirectory({
     setFilters(NO_FILTERS);
   };
 
-  const open = people.find((p) => p.email === openEmail) ?? null;
+  const open = openIndex === null ? null : (people[openIndex] ?? null);
   const closePanel = useCallback(() => {
-    setOpenEmail(null);
+    setOpenIndex(null);
     // The focus trap restores focus too; this covers browsers that don't focus a button on click
     requestAnimationFrame(() => {
       if (cardRef.current && document.contains(cardRef.current)) cardRef.current.focus();
@@ -233,13 +237,13 @@ export default function MembersDirectory({
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {shown.map((p) => (
-            <li key={p.email} className="min-w-0">
+          {shown.map(({ person, index }) => (
+            <li key={index} className="min-w-0">
               <MemberCard
-                person={p}
-                onOpen={(person, card) => {
+                person={person}
+                onOpen={(_, card) => {
                   cardRef.current = card;
-                  setOpenEmail(person.email);
+                  setOpenIndex(index);
                 }}
               />
             </li>
