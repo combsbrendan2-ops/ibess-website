@@ -1,21 +1,51 @@
 'use client';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SITE } from '@/lib/site';
 import { fitCanvas, useCursorLoop } from './pointer';
 import { ContactLink, SignInAction } from './HeroActions';
+import { registerHubEntrance } from './hub-entrance';
 
 type Node = { x: number; y: number; vx: number; vy: number; seed: number };
 
 const REACH = 190; // px around the cursor that pulls the cohort together
 const LINK = 120; // px between two nodes for them to connect
 
+// Hub entrance: the cohort streams upward, then the black hero rises into the
+// header like a curtain, leaving the hub's own frame (black header, paper page).
+const CURTAIN_DELAY = 280; // ms, matches .hub-curtain in globals.css
+const CURTAIN_LENGTH = 720;
+const NAVIGATE_AT = CURTAIN_DELAY + CURTAIN_LENGTH - 60;
+
 /** Sixty drifting points, one per cohort member. The cursor gathers and connects them. */
 export default function Constellation() {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Node[] | null>(null);
+  const leavingRef = useRef<number | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const router = useRouter();
 
-  useCursorLoop(rootRef, (p) => {
+  useEffect(() => {
+    return registerHubEntrance(() => {
+      if (leavingRef.current !== null) return;
+      router.prefetch('/hub');
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        router.push('/hub');
+        return;
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      leavingRef.current = performance.now();
+      setLeaving(true);
+      window.setTimeout(() => {
+        setWaiting(true);
+        router.push('/hub');
+      }, NAVIGATE_AT);
+    });
+  }, [router]);
+
+  useCursorLoop(rootRef, (p, now) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const { ctx, width, height } = fitCanvas(canvas);
@@ -35,6 +65,12 @@ export default function Constellation() {
     const nodes = nodesRef.current;
 
     ctx.clearRect(0, 0, width, height);
+
+    const leaveStart = leavingRef.current;
+    if (leaveStart !== null) {
+      drawEntrance(ctx, nodes, width, Math.max(0, now - leaveStart));
+      return;
+    }
 
     for (const n of nodes) {
       if (!p.reducedMotion) {
@@ -94,10 +130,20 @@ export default function Constellation() {
   });
 
   return (
-    <div ref={rootRef} className="relative h-[calc(100svh-4rem)] min-h-[560px] overflow-hidden bg-ink text-white">
+    <>
+    <div
+      ref={rootRef}
+      className={`relative h-[calc(100svh-4rem)] min-h-[560px] overflow-hidden bg-ink text-white ${
+        leaving ? 'hub-curtain' : ''
+      }`}
+    >
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
 
-      <div className="pointer-events-none relative mx-auto flex h-full max-w-6xl flex-col justify-end px-5 pb-16 sm:px-8 sm:pb-20">
+      <div
+        className={`pointer-events-none relative mx-auto flex h-full flex-col justify-end px-5 pb-16 transition-[opacity,transform] duration-300 ease-in sm:px-8 lg:px-12 sm:pb-20 ${
+          leaving ? '-translate-y-6 opacity-0' : ''
+        }`}
+      >
         <h1 className="font-wide text-[clamp(4.5rem,17vw,13rem)] font-extrabold leading-[0.85] tracking-[-0.04em]">
           IBESS
         </h1>
@@ -108,5 +154,34 @@ export default function Constellation() {
         </div>
       </div>
     </div>
+    {/* Shown only if the hub takes a moment to load after the curtain is up */}
+    {waiting && <div aria-hidden className="hub-progress fixed inset-x-0 top-16 z-40 h-0.5 origin-left bg-cobalt" />}
+    <span role="status" className="sr-only">{leaving ? 'Opening the member hub' : ''}</span>
+    </>
   );
+}
+
+/**
+ * One frame of the hub entrance: every member accelerates upward and drifts
+ * toward the centre line, drawn as a short streak, brighter as it speeds up.
+ */
+function drawEntrance(ctx: CanvasRenderingContext2D, nodes: Node[], width: number, elapsed: number) {
+  const t = Math.min(elapsed / (CURTAIN_DELAY + CURTAIN_LENGTH), 1);
+  ctx.lineCap = 'round';
+  for (const n of nodes) {
+    n.vy -= 0.18 + n.seed * 0.22 + t * 0.6;
+    n.vx += (width / 2 - n.x) * 0.0016;
+    n.vx *= 0.94;
+    n.x += n.vx;
+    n.y += n.vy;
+
+    const speed = Math.hypot(n.vx, n.vy);
+    const alpha = Math.min(1, 0.45 + speed * 0.05);
+    ctx.strokeStyle = `rgba(200, 215, 255, ${alpha})`;
+    ctx.lineWidth = 1.2 + n.seed * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(n.x, n.y);
+    ctx.lineTo(n.x - n.vx * 3, n.y - n.vy * 3);
+    ctx.stroke();
+  }
 }

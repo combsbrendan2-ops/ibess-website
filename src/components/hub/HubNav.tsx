@@ -65,7 +65,7 @@ export default function HubNav({
   };
 
   return (
-    <aside className="lg:sticky lg:top-24 lg:self-start">
+    <aside className="hub-enter min-w-0 lg:sticky lg:top-24 lg:self-start">
       <div className="hidden border-b border-rule pb-5 lg:block">
         <p className="truncate font-semibold text-ink">{name || email}</p>
         <p className="truncate text-sm text-slate">{email}</p>

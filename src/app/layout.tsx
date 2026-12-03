@@ -28,10 +28,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={archivo.variable} suppressHydrationWarning>
-      <body suppressHydrationWarning className="min-h-screen font-sans">
+      <body suppressHydrationWarning className="flex min-h-svh flex-col font-sans">
         <Providers>
           <Navbar />
-          {children}
+          {/* Grows to fill short pages so the footer sits at the bottom of the screen */}
+          <div className="flex-1">{children}</div>
           <Footer />
         </Providers>
       </body>

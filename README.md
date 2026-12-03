@@ -4,7 +4,7 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 
 ## What's here
 
-- **Landing page** (`src/app/page.tsx`): a full-screen constellation of 60 points (one per cohort member) that the cursor pulls together, with a tagline, member login, and a contact email (`src/components/landing/Constellation.tsx`).
+- **Landing page** (`src/app/page.tsx`): a full-screen constellation of 60 points (one per cohort member) that the cursor pulls together, with a tagline, member login, and a contact email (`src/components/landing/Constellation.tsx`). Opening the hub from it plays an entrance: the points stream upward and the hero rises into the header, then the hub settles in.
 - **Member login** (`src/app/auth/signin/page.tsx`): Google sign-in. Only emails on the cohort roster can sign in, plus `ADMIN_EMAILS` and anyone holding a role that includes “Open the member hub”.
 - **Member hub** (`src/app/hub`):
   - Overview, with a **Calendar** panel showing the next 7 days. Clicking its header opens the full calendar in a new tab.
@@ -13,7 +13,7 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 - **Board tools** (`src/app/hub/admin`):
   - Applications: approve or deny requests to join
   - Cohort roster: add people (paste one per line), remove them, and give or take away roles (one person or many at once)
-  - Run elections: create elections and positions, approve candidates, open and close voting
+  - Run elections: create elections and positions, approve candidates, open and close voting, delete elections (published ones need their title typed to confirm)
   - Roles: create, rename and delete roles, and choose each role's permissions
   - Calendar sync: connect a Google Calendar for two-way sync
 

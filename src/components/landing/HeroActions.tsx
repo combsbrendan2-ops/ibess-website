@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { FaGoogle } from 'react-icons/fa';
 import { SITE } from '@/lib/site';
+import { playHubEntrance } from './hub-entrance';
 
 /**
  * The one action on the landing page: sign in (or open the hub when already
@@ -12,9 +13,13 @@ export function SignInAction({ className, label }: { className: string; label?: 
   const { status } = useSession();
   const signedIn = status === 'authenticated';
   return (
-    <Link href={signedIn ? '/hub' : '/auth/signin?callbackUrl=/hub'} className={className}>
+    <Link
+      href={signedIn ? '/hub' : '/auth/signin?callbackUrl=/hub'}
+      onClick={signedIn ? playHubEntrance : undefined}
+      className={className}
+    >
       {!signedIn && !label && <FaGoogle aria-hidden className="shrink-0" />}
-      {signedIn ? 'Open the hub' : label ?? 'Sign in with Google'}
+      {signedIn ? 'Launch' : label ?? 'Sign in with Google'}
     </Link>
   );
 }
