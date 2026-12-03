@@ -84,3 +84,45 @@ export type Election = {
   /** Whether vote counts are included in this response */
   showResults: boolean;
 };
+
+// ---- Member directory ----
+
+export type RequiredField = 'photo' | 'grad_year' | 'majors' | 'clubs' | 'experiences' | 'field_interests' | 'linkedin';
+
+export type Experience = {
+  id?: string;
+  kind: 'internship' | 'job';
+  company: string;
+  role: string;
+  term: string;
+  is_current: boolean;
+};
+
+export type MemberProfile = {
+  majors: string[];
+  major_other: string;
+  clubs: string[];
+  field_interests: string[];
+  field_other: string;
+  linkedin_url: string;
+  show_email: boolean;
+  show_linkedin: boolean;
+  experiences: Experience[];
+};
+
+export type DirectoryPerson = MemberProfile & {
+  email: string;
+  name: string;
+  photo_url: string | null;
+  grad_year: number | null;
+  alumni: boolean;
+  hidden: boolean;
+  signedIn?: boolean;
+  roleIds?: string[];
+  alumni_override?: 'alumni' | 'member' | null;
+};
+
+export type DirectorySettings = {
+  onboarding_mode: 'nudge' | 'required' | 'optional';
+  required_fields: RequiredField[];
+};
