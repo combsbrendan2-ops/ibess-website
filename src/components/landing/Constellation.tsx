@@ -140,7 +140,7 @@ export default function Constellation() {
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
 
       <div
-        className={`pointer-events-none relative mx-auto flex h-full max-w-6xl flex-col justify-end px-5 pb-16 transition-[opacity,transform] duration-300 ease-in sm:px-8 sm:pb-20 ${
+        className={`pointer-events-none relative mx-auto flex h-full max-w-[100rem] flex-col justify-end px-5 pb-16 transition-[opacity,transform] duration-300 ease-in sm:px-8 lg:px-12 sm:pb-20 ${
           leaving ? '-translate-y-6 opacity-0' : ''
         }`}
       >

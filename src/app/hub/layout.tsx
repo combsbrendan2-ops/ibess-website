@@ -23,7 +23,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
+    <div className="mx-auto grid max-w-[100rem] grid-cols-[minmax(0,1fr)] gap-8 px-5 py-8 sm:px-8 lg:px-12 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
       {/* Plays once when the hub first loads; the layout stays mounted between hub pages */}
       <HubNav roleNames={user.roleNames} permissions={user.permissions} name={user.name} email={user.email} />
       <main className="hub-enter min-w-0" style={{ '--enter-delay': '90ms' } as React.CSSProperties}>
