@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/20/solid';
 import { can, type Permission } from '@/lib/roles';
 
-type Item = { href: string; label: string };
+type Item = { href: string; label: string; newTab?: boolean };
 
 export default function HubNav({
   roleNames,
@@ -20,6 +21,7 @@ export default function HubNav({
 
   const memberItems: Item[] = [
     { href: '/hub', label: 'Overview' },
+    { href: '/calendar', label: 'Calendar', newTab: true },
     ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
   ];
 
@@ -27,10 +29,26 @@ export default function HubNav({
     ...(can(permissions, 'applications.review') ? [{ href: '/hub/admin/applications', label: 'Applications' }] : []),
     ...(can(permissions, 'roster.view') ? [{ href: '/hub/admin/roster', label: 'Cohort roster' }] : []),
     ...(can(permissions, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
+    ...(can(permissions, 'calendar.manage') ? [{ href: '/hub/admin/calendar', label: 'Calendar sync' }] : []),
     ...(can(permissions, 'roles.manage') ? [{ href: '/hub/admin/roles', label: 'Roles' }] : []),
   ];
 
   const link = (item: Item) => {
+    if (item.newTab) {
+      return (
+        <a
+          key={item.href}
+          href={item.href}
+          target="_blank"
+          rel="noopener"
+          className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-graphite transition-colors hover:bg-mist"
+        >
+          {item.label}
+          <ArrowTopRightOnSquareIcon aria-hidden className="size-3.5 text-slate" />
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      );
+    }
     const active = item.href === '/hub' ? pathname === '/hub' : pathname?.startsWith(item.href);
     return (
       <Link

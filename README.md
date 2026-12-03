@@ -7,13 +7,15 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 - **Landing page** (`src/app/page.tsx`): a full-screen constellation of 60 points (one per cohort member) that the cursor pulls together, with a tagline, member login, and a contact email (`src/components/landing/Constellation.tsx`).
 - **Member login** (`src/app/auth/signin/page.tsx`): Google sign-in. Only emails on the cohort roster can sign in, plus `ADMIN_EMAILS` and anyone holding a role that includes “Open the member hub”.
 - **Member hub** (`src/app/hub`):
-  - Overview
+  - Overview, with a **Calendar** panel showing the next 7 days. Clicking its header opens the full calendar in a new tab.
   - Board elections: run for a position and vote
+- **Calendar** (`src/app/calendar`, full window): day, week, month and schedule views that work like Google Calendar. Editors click or drag on the grid to create an event, drag events to move them, drag their bottom edge to change the length, and use the full editor for location, description, color and repeats (including “this event / this and following / all events”). Keyboard shortcuts match Google Calendar (`C`, `T`, `D`/`W`/`M`/`A`, `J`/`K`, `E`, `Delete`, `?`). Members see everything and can add any event to their own Google Calendar.
 - **Board tools** (`src/app/hub/admin`):
   - Applications: approve or deny requests to join
   - Cohort roster: add people (paste one per line), remove them, and give or take away roles (one person or many at once)
   - Run elections: create elections and positions, approve candidates, open and close voting
   - Roles: create, rename and delete roles, and choose each role's permissions
+  - Calendar sync: connect a Google Calendar for two-way sync
 
 ## Roles and permissions
 
@@ -30,21 +32,33 @@ Permissions are fixed in code (`src/lib/roles.ts`) because each one matches chec
 | See live results | Vote counts before an election closes |
 | Assign roles | Give or take away roles from the roster |
 | Manage roles | Create, rename, delete and edit roles |
+| Edit the calendar | Create, change and delete calendar events |
+| Connect Google Calendar | Choose the synced Google Calendar and run a sync |
 
 Built-in roles:
 
 - **Cohort member**: everyone on the roster holds it automatically. Removing someone from the roster takes it away on their next request.
 - **Admin**: always has every permission and can't be deleted. Nobody can take Admin from the last admin. Emails in `ADMIN_EMAILS` are always admins.
 
-The setup also creates **Executive board** (edit the roster and review applications). It can be edited or deleted like any custom role.
+The setup also creates **Executive board** (edit the roster, review applications, and edit the calendar). It can be edited or deleted like any custom role. To let another role edit the calendar, give it “Edit the calendar” on the Roles page.
 
 Nobody can give more access than they have: assigning a role, or adding or removing a permission on a role, needs every permission involved. Access is re-checked on every request, so changes apply on each person's next page load.
 
 Ballots are private: the API only ever returns totals and the viewer's own vote. Members see totals after an election closes; roles with “See live results” see them live.
 
+## Google Calendar sync (optional)
+
+The calendar works on its own. To keep it in two-way sync with a Google Calendar (for example a shared club calendar members already subscribe to):
+
+1. In Google Cloud, create a project, enable the **Google Calendar API**, and create a **service account**. Create a JSON key for it.
+2. Put the whole key file's contents in `GOOGLE_SERVICE_ACCOUNT_JSON` (one line). Alternatively set `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`.
+3. In the hub, open **Board tools → Calendar sync** (needs “Connect Google Calendar”). It shows the service account's email: share the Google Calendar with that email with **Make changes to events**, then paste the calendar's ID and connect.
+
+Connecting sends every hub event to Google and brings Google's events in. After that, changes made in the hub go to Google right away; changes made in Google Calendar come back at most a minute later, the next time someone opens the calendar (or immediately with **Sync now**). If Google is unreachable, the change is kept and retried on the next sync. `GOOGLE_CALENDAR_ID` can preset the calendar instead of choosing it in the hub.
+
 ## Setup
 
-1. Create a Supabase project and run `supabase/schema.sql` in its SQL editor.
+1. Create a Supabase project and run `supabase/schema.sql` in its SQL editor. (Re-run it after pulling changes that touch it; it's safe to re-run.)
 2. Create a Google OAuth client with the redirect URI `http://localhost:3001/api/auth/callback/google` (plus your production URL).
 3. Copy `.env.example` to `.env.local` and fill it in. Put your own email in `ADMIN_EMAILS` so you can sign in and add the roster.
 4. Run:

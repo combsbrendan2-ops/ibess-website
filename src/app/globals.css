@@ -73,7 +73,23 @@ body {
   animation: ibess-appear 0.6s ease-out forwards;
 }
 
+/* Calendar: thin progress bar while events reload */
+@keyframes cal-load {
+  from {
+    left: -33%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  [class*='cal-load'] {
+    animation: none !important;
+    left: 0 !important;
+    width: 100% !important;
+    opacity: 0.4;
+  }
   html {
     scroll-behavior: auto;
   }

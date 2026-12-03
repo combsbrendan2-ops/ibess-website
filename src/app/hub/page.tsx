@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 import { can, type Permission } from '@/lib/roles';
 import { Badge, DatabaseNotice, PageHeader, Panel, buttonClass, statusTone } from '@/components/hub/ui';
+import WeekAhead from '@/components/calendar/WeekAhead';
 
 type Overview = {
   openElections: { id: string; title: string; status: string }[];
@@ -67,6 +68,8 @@ export default async function HubOverview() {
           user.roleNames.length ? ` Your roles: ${user.roleNames.join(', ')}.` : ''
         }`}
       />
+
+      <WeekAhead canEdit={can(user.permissions, 'calendar.edit')} />
 
       {!overview ? (
         <DatabaseNotice />
