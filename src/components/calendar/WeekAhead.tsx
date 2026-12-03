@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowTopRightOnSquareIcon, MapPinIcon, PlusIcon } from '@heroicons/react/20/solid';
+import Link from 'next/link';
+import { ChevronRightIcon, MapPinIcon, PlusIcon } from '@heroicons/react/20/solid';
 import { addDays } from '@/lib/calendar/time';
 import { colorFor } from '@/lib/calendar/types';
 import { bounds, eventsOnDay, relativeDay, timeRangeLabel, todayCivil, useCalendarEvents } from './lib';
@@ -9,7 +10,7 @@ const DAYS = 7;
 
 /**
  * The member hub's "next 7 days" panel. The header opens the full calendar
- * in a new tab; editors also get a shortcut to add an event there.
+ * (the hub's Calendar section); editors also get a shortcut to add an event there.
  */
 export default function WeekAhead({ canEdit }: { canEdit: boolean }) {
   // Worked out in the browser: the server's "today" is in UTC, not the viewer's time zone
@@ -21,35 +22,30 @@ export default function WeekAhead({ canEdit }: { canEdit: boolean }) {
   return (
     <section className="overflow-hidden rounded-xl border border-rule bg-panel" aria-labelledby="week-ahead-title">
       <div className="flex items-stretch border-b border-rule">
-        <a
-          href="/calendar"
-          target="_blank"
-          rel="noopener"
+        <Link
+          href="/hub/calendar"
           className="group flex min-w-0 flex-1 items-center justify-between gap-3 px-6 py-4 transition-colors hover:bg-mist/60"
         >
           <span className="min-w-0">
             <span id="week-ahead-title" className="block text-lg font-semibold text-ink">
               Calendar
             </span>
-            <span className="block text-sm text-slate">The next 7 days. Open the full calendar in a new tab.</span>
+            <span className="block text-sm text-slate">The next 7 days. Open the full calendar.</span>
           </span>
-          <ArrowTopRightOnSquareIcon
+          <ChevronRightIcon
             aria-hidden
             className="size-5 shrink-0 text-slate transition-colors group-hover:text-ink"
           />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
+        </Link>
         {canEdit && (
-          <a
-            href="/calendar?create=1"
-            target="_blank"
-            rel="noopener"
+          <Link
+            href="/hub/calendar?create=1"
             className="flex shrink-0 items-center gap-1.5 border-l border-rule px-4 text-sm font-semibold text-graphite transition-colors hover:bg-mist/60"
           >
             <PlusIcon aria-hidden className="size-4" />
             <span className="hidden sm:inline">Add event</span>
             <span className="sr-only sm:hidden">Add event</span>
-          </a>
+          </Link>
         )}
       </div>
 
@@ -77,10 +73,8 @@ export default function WeekAhead({ canEdit }: { canEdit: boolean }) {
                       const { start, end } = bounds(o);
                       return (
                         <li key={o.key}>
-                          <a
-                            href={`/calendar?date=${day}&event=${encodeURIComponent(o.key)}`}
-                            target="_blank"
-                            rel="noopener"
+                          <Link
+                            href={`/hub/calendar?date=${day}&event=${encodeURIComponent(o.key)}`}
                             className="flex min-w-0 items-baseline gap-2 rounded text-sm hover:underline"
                           >
                             <span
@@ -98,7 +92,7 @@ export default function WeekAhead({ canEdit }: { canEdit: boolean }) {
                                 <span className="truncate">{o.location}</span>
                               </span>
                             )}
-                          </a>
+                          </Link>
                         </li>
                       );
                     })}

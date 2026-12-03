@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, QuestionMarkCircleIcon } from '@heroicons/react/20/solid';
 import { api } from '@/lib/api-client';
@@ -24,6 +25,9 @@ const VIEWS: { id: View; label: string; key: string }[] = [
   { id: 'schedule', label: 'Schedule', key: 'A' },
 ];
 const SCHEDULE_DAYS = 30;
+
+/** Fills the hub's content area down to the bottom of the window (header, page padding and, on phones, the tab row above it). */
+const SHELL = 'h-[calc(100dvh-12rem)] min-h-[520px] overflow-hidden rounded-xl border border-rule lg:h-[calc(100dvh-10rem)]';
 
 type UI =
   | { kind: 'none' }
@@ -310,10 +314,10 @@ export default function CalendarApp({ canEdit, canManage }: { canEdit: boolean; 
   );
 
   // Dates depend on the viewer's time zone, so nothing is drawn on the server
-  if (!ready) return <div className="h-[calc(100dvh-4rem)] min-h-[480px] bg-panel" aria-busy="true" />;
+  if (!ready) return <div className={`${SHELL} bg-panel`} aria-busy="true" />;
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)] min-h-[480px] flex-col bg-panel">
+    <div className={`${SHELL} flex flex-col bg-panel`}>
       {/* Toolbar */}
       <header className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2 sm:gap-3 sm:px-4">
         <h1 className="sr-only">Calendar</h1>
@@ -323,7 +327,7 @@ export default function CalendarApp({ canEdit, canManage }: { canEdit: boolean; 
             onClick={startCreate}
             title="Create (C)"
             aria-keyshortcuts="C"
-            className={`${buttonClass.primary} rounded-full px-3 sm:px-4 lg:hidden`}
+            className={`${buttonClass.primary} rounded-full px-3 sm:px-4 xl:hidden`}
           >
             <PlusIcon className="size-5" aria-hidden />
             <span className="sr-only sm:not-sr-only">Create</span>
@@ -407,7 +411,7 @@ export default function CalendarApp({ canEdit, canManage }: { canEdit: boolean; 
 
       <div className="flex min-h-0 flex-1">
         {/* Sidebar */}
-        <aside className="hidden w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r border-rule p-4 lg:flex">
+        <aside className="hidden w-60 shrink-0 flex-col gap-6 overflow-y-auto border-r border-rule p-4 xl:flex">
           {canEdit && (
             <button
               type="button"
@@ -434,9 +438,8 @@ export default function CalendarApp({ canEdit, canManage }: { canEdit: boolean; 
                 Add to my Google Calendar
               </a>
             )}
-            <a href="/hub" className="block text-slate hover:text-ink hover:underline">Back to the member hub</a>
             {canManage && (
-              <a href="/hub/admin/calendar" className="block text-slate hover:text-ink hover:underline">Google Calendar sync</a>
+              <Link href="/hub/admin/calendar" className="block text-slate hover:text-ink hover:underline">Google Calendar sync</Link>
             )}
           </div>
           {!canEdit && (

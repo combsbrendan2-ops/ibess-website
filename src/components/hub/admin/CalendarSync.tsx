@@ -134,7 +134,7 @@ export default function CalendarSync() {
             <button type="button" onClick={syncNow} disabled={!!busy} className={buttonClass.primary}>
               {busy === 'sync' ? 'Syncing…' : 'Sync now'}
             </button>
-            <a href="/calendar" target="_blank" rel="noopener" className={buttonClass.secondary}>Open the calendar</a>
+            <a href="/hub/calendar" className={buttonClass.secondary}>Open the calendar</a>
             <button type="button" onClick={disconnect} disabled={!!busy} className={buttonClass.danger}>
               {busy === 'disconnect' ? 'Turning off…' : 'Turn off sync'}
             </button>

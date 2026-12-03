@@ -7,10 +7,10 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 - **Landing page** (`src/app/page.tsx`): a full-screen constellation of 60 points (one per cohort member) that the cursor pulls together, with a tagline, member login, and a contact email (`src/components/landing/Constellation.tsx`). Opening the hub from it plays an entrance: the points stream upward and the hero rises into the header, then the hub settles in.
 - **Member login** (`src/app/auth/signin/page.tsx`): Google sign-in. Only emails on the cohort roster can sign in, plus `ADMIN_EMAILS` and anyone holding a role that includes “Open the member hub”.
 - **Member hub** (`src/app/hub`):
-  - Overview, with a **Calendar** panel showing the next 7 days. Clicking its header opens the full calendar in a new tab.
+  - Overview, with a **Calendar** panel showing the next 7 days. Clicking its header opens the full calendar.
   - Board elections: run for a position and vote
   - Custom tabs (`/hub/tabs/[id]`): announcements and links the board posts, shown to the roles chosen for each tab
-- **Calendar** (`src/app/calendar`, full window): day, week, month and schedule views that work like Google Calendar. Editors click or drag on the grid to create an event, drag events to move them, drag their bottom edge to change the length, and use the full editor for location, description, color and repeats (including “this event / this and following / all events”). Keyboard shortcuts match Google Calendar (`C`, `T`, `D`/`W`/`M`/`A`, `J`/`K`, `E`, `Delete`, `?`). Members see everything and can add any event to their own Google Calendar.
+- **Calendar** (`/hub/calendar`, a section of the hub; the overview's Calendar panel links to it): day, week, month and schedule views that work like Google Calendar. Editors click or drag on the grid to create an event, drag events to move them, drag their bottom edge to change the length, and use the full editor for location, description, color and repeats (including “this event / this and following / all events”). Keyboard shortcuts match Google Calendar (`C`, `T`, `D`/`W`/`M`/`A`, `J`/`K`, `E`, `Delete`, `?`). Members see everything and can add any event to their own Google Calendar.
 - **Board tools** (`src/app/hub/admin`):
   - Applications: approve or deny requests to join
   - Cohort roster: add people (paste one per line), remove them, and give or take away roles (one person or many at once)
