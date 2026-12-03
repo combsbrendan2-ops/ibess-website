@@ -148,7 +148,7 @@ export function cleanProfile(
 
   if (!('grad_year' in b)) return { profile };
   if (b.grad_year === null) return { profile, grad_year: null };
-  const year = now.getFullYear();
+  const year = now.getUTCFullYear();
   const g = b.grad_year;
   if (typeof g !== 'number' || !Number.isInteger(g) || g < year - 8 || g > year + 8) {
     return { error: `Enter a graduation year between ${year - 8} and ${year + 8}.` };
@@ -161,14 +161,23 @@ export function redactForViewer(people: DirectoryPerson[], canSeeAdmin: boolean)
   if (canSeeAdmin) return people;
   return people
     .filter((p) => !p.hidden)
-    .map((p) => {
-      const { signedIn: _s, roleIds: _r, alumni_override: _a, ...rest } = p;
-      return {
-        ...rest,
-        email: p.show_email ? p.email : '',
-        linkedin_url: p.show_linkedin ? p.linkedin_url : '',
-      };
-    });
+    .map((p) => ({
+      majors: p.majors,
+      major_other: p.major_other,
+      clubs: p.clubs,
+      field_interests: p.field_interests,
+      field_other: p.field_other,
+      show_email: p.show_email,
+      show_linkedin: p.show_linkedin,
+      experiences: p.experiences,
+      email: p.show_email ? p.email : '',
+      linkedin_url: p.show_linkedin ? p.linkedin_url : '',
+      name: p.name,
+      photo_url: p.photo_url,
+      grad_year: p.grad_year,
+      alumni: p.alumni,
+      hidden: p.hidden,
+    }));
 }
 
 export function matchesQuery(p: DirectoryPerson, q: string): boolean {
@@ -206,7 +215,7 @@ export function onboardingGate(args: {
   canEditRoster: boolean;
 }): 'none' | 'banner' | 'redirect' {
   if (args.mode === 'optional' || args.missing.length === 0) return 'none';
-  if (args.mode === 'required' && !args.canEditRoster && !args.pathname.startsWith('/hub/profile')) return 'redirect';
+  if (args.mode === 'required' && !args.canEditRoster && args.pathname !== '/hub/profile' && !args.pathname.startsWith('/hub/profile/')) return 'redirect';
   return 'banner';
 }
 

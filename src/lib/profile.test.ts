@@ -109,6 +109,17 @@ test('redactForViewer hides private data from non-admins', () => {
   assert.equal(admin[1].signedIn, true);
 });
 
+test('redactForViewer keeps public data and drops unknown properties', () => {
+  const visible = person({ email: 'v@x', linkedin_url: 'https://linkedin.com/in/v' });
+  const extra = { ...person({ email: 'e@x' }), secret: 'x' } as any;
+  const out = redactForViewer([visible, extra], false);
+  assert.equal(out[0].email, 'v@x');
+  assert.equal(out[0].linkedin_url, 'https://linkedin.com/in/v');
+  assert.equal((out[1] as any).secret, undefined);
+  const hidden = person({ hidden: true });
+  assert.equal(redactForViewer([hidden], true).length, 1);
+});
+
 test('matchesQuery searches name, company, role, club, major', () => {
   const p = person({
     clubs: ['Solar Car'],
@@ -137,6 +148,8 @@ test('onboardingGate', () => {
     onboardingGate({ mode, missing, pathname, canEditRoster });
   assert.equal(g('required', m, '/hub/calendar'), 'redirect');
   assert.equal(g('required', m, '/hub/profile'), 'banner');
+  assert.equal(g('required', m, '/hub/profile/edit'), 'banner');
+  assert.equal(g('required', m, '/hub/profileX'), 'redirect');
   assert.equal(g('required', m, '/hub/calendar', true), 'banner');
   assert.equal(g('nudge', m, '/hub/calendar'), 'banner');
   assert.equal(g('optional', m, '/hub/calendar'), 'none');
