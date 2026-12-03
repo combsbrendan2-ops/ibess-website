@@ -238,6 +238,30 @@ export async function saveProfile(
   }
 }
 
+/**
+ * Update only hidden / alumni_override / grad_year, leaving the profile fields,
+ * experiences and completed_at alone.
+ */
+export async function saveMemberStatus(
+  email: string,
+  extra: { grad_year?: number | null; hidden?: boolean; alumni_override?: AlumniOverride | null },
+): Promise<void> {
+  const supabase = getSupabase();
+  if (extra.hidden !== undefined) {
+    const { error } = await supabase
+      .from('member_profiles')
+      .upsert({ email, hidden: extra.hidden, updated_at: new Date().toISOString() }, { onConflict: 'email' });
+    if (error) throw error;
+  }
+  const rosterUpdate: Record<string, unknown> = {};
+  if (extra.grad_year !== undefined) rosterUpdate.grad_year = extra.grad_year;
+  if (extra.alumni_override !== undefined) rosterUpdate.alumni_override = extra.alumni_override;
+  if (Object.keys(rosterUpdate).length) {
+    const { error } = await supabase.from('roster').update(rosterUpdate).eq('email', email);
+    if (error) throw error;
+  }
+}
+
 const MODES: DirectorySettings['onboarding_mode'][] = ['nudge', 'required', 'optional'];
 
 export async function loadSettings(): Promise<DirectorySettings> {

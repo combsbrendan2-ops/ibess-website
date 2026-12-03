@@ -232,3 +232,11 @@ export function standing(gradYear: number | null, alumni: boolean, now: Date = n
   const endYear = now.getUTCFullYear() + (now.getUTCMonth() >= 5 ? 1 : 0);
   return ['Senior', 'Junior', 'Sophomore', 'Freshman'][gradYear - endYear] ?? '';
 }
+
+/**
+ * True when a body (after removing hidden and alumni_override) carries nothing
+ * but grad_year, so only status fields change and the profile stays untouched.
+ */
+export function isStatusOnlyBody(rest: Record<string, unknown>): boolean {
+  return Object.keys(rest).every((k) => k === 'grad_year');
+}

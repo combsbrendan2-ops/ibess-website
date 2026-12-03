@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   checkPhotoUpload,
   cleanProfile,
+  isStatusOnlyBody,
   matchesQuery,
   missingRequired,
   onboardingGate,
@@ -171,4 +172,11 @@ test('standing', () => {
   assert.equal(standing(2025, true, NOW), "Alumni '25");
   assert.equal(standing(null, false, NOW), '');
   assert.equal(standing(null, true, NOW), 'Alumni');
+});
+
+test('isStatusOnlyBody is true for empty or grad_year-only remainders, false with any profile field', () => {
+  assert.equal(isStatusOnlyBody({}), true);
+  assert.equal(isStatusOnlyBody({ grad_year: 2028 }), true);
+  assert.equal(isStatusOnlyBody({ majors: [] }), false);
+  assert.equal(isStatusOnlyBody({ grad_year: 2028, show_email: false }), false);
 });

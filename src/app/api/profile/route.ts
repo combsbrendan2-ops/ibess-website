@@ -37,11 +37,12 @@ export async function PUT(request: Request) {
     const { data: row, error } = await getSupabase().from('roster').select('grad_year').eq('email', email).maybeSingle();
     if (error) throw error;
     if (!row) return NextResponse.json({ error: NOT_ON_ROSTER }, { status: 404 });
-    if ('grad_year' in clean && row.grad_year !== null) {
+    const changesYear = 'grad_year' in clean && clean.grad_year !== row.grad_year;
+    if (changesYear && row.grad_year !== null) {
       return forbidden('Your class year is set. Ask a board member to change it.');
     }
 
-    await saveProfile(email, clean.profile, 'grad_year' in clean ? { grad_year: clean.grad_year } : {});
+    await saveProfile(email, clean.profile, changesYear ? { grad_year: clean.grad_year } : {});
     return await respond(email);
   } catch (error) {
     return serverError(error);

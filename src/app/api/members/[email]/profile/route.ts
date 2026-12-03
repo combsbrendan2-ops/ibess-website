@@ -1,14 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
 import { badRequest, requireUser, serverError } from '@/lib/session';
-import { loadProfile, saveProfile } from '@/lib/members-db';
-import { cleanProfile } from '@/lib/profile';
+import { loadProfile, saveMemberStatus, saveProfile } from '@/lib/members-db';
+import { cleanProfile, isStatusOnlyBody } from '@/lib/profile';
 import { audit } from '@/lib/audit';
 import type { AlumniOverride } from '@/lib/alumni';
 
 /**
  * Edit anyone's profile. Besides the profile fields this accepts `grad_year`,
  * `hidden` and `alumni_override`, which members can't change themselves.
+ * A body with only those three fields updates just them. A body with any
+ * profile field is a full replace of the profile (missing fields reset).
  */
 export async function PUT(request: Request, { params }: { params: Promise<{ email: string }> }) {
   const guard = await requireUser('roster.edit');
@@ -49,7 +51,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ emai
     if (error) throw error;
     if (!row) return NextResponse.json({ error: 'That person isn’t on the roster.' }, { status: 404 });
 
-    await saveProfile(email, clean.profile, extra);
+    if (isStatusOnlyBody(rest)) await saveMemberStatus(email, extra);
+    else await saveProfile(email, clean.profile, extra);
     await audit(user.email, 'member.profile_update', 'member', email, {
       changed: [...Object.keys(rest), ...(hidden !== undefined ? ['hidden'] : []), ...(alumni_override !== undefined ? ['alumni_override'] : [])],
     });
