@@ -7,6 +7,7 @@ export type CurrentUser = {
   email: string;
   name: string;
   image: string | null;
+  roleIds: string[];
   roleNames: string[];
   permissions: Permission[];
 };
@@ -20,6 +21,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     email: email.toLowerCase(),
     name: session.user.name ?? '',
     image: session.user.image ?? null,
+    roleIds: session.user.roleIds ?? [],
     roleNames: session.user.roleNames ?? [],
     permissions: session.user.permissions ?? [],
   };

@@ -73,8 +73,12 @@ insert into roles (id, name, description, permissions, is_system, sort_order) va
      array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review'], false, 10),
   ('admin', 'Admin', 'Full access. Always has every permission.',
      array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review',
-           'elections.manage', 'elections.results', 'roles.assign', 'roles.manage'], true, 1000)
+           'elections.manage', 'elections.results', 'roles.assign', 'roles.manage', 'hub.tabs.edit'], true, 1000)
 on conflict (id) do nothing;
+
+-- Admin always has every permission in the app; keep the stored list in step.
+update roles set permissions = array_append(permissions, 'hub.tabs.edit')
+  where id = 'admin' and not ('hub.tabs.edit' = any(permissions));
 
 -- One-time migration from the old users.roles column (EXEC / ADMIN).
 -- Clearing the old values afterwards keeps re-runs from undoing changes
@@ -173,6 +177,36 @@ create table if not exists audit_log (
   created_at  timestamptz not null default now()
 );
 
+-- ---------------------------------------------------------------------------
+-- Hub tabs: custom pages in the member hub, edited on the Hub tabs page.
+-- visible_role_ids lists the roles that can see a tab (Admin always can and
+-- is never stored). Blocks with tab_id null belong to Overview.
+-- ---------------------------------------------------------------------------
+create table if not exists hub_tabs (
+  id               uuid primary key default gen_random_uuid(),
+  title            text not null,
+  visible_role_ids text[] not null default '{}',
+  sort_order       integer not null default 0,
+  created_by       text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+create table if not exists hub_blocks (
+  id          uuid primary key default gen_random_uuid(),
+  tab_id      uuid references hub_tabs(id) on delete cascade,
+  type        text not null check (type in ('announcement', 'link')),
+  title       text not null default '',
+  body        text not null default '',
+  url         text,
+  sort_order  integer not null default 0,
+  created_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists hub_blocks_tab_idx on hub_blocks (tab_id, sort_order);
+
 alter table users               enable row level security;
 alter table roster              enable row level security;
 alter table join_requests       enable row level security;
@@ -183,3 +217,5 @@ alter table votes               enable row level security;
 alter table audit_log           enable row level security;
 alter table roles               enable row level security;
 alter table role_assignments    enable row level security;
+alter table hub_tabs            enable row level security;
+alter table hub_blocks          enable row level security;

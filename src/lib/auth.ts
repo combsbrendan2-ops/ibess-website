@@ -43,6 +43,7 @@ export const authOptions: NextAuthOptions = {
                 id: `dev-${slug}`,
                 name: `Dev ${role.charAt(0)}${slug.slice(1)}`,
                 email: `dev-${slug}@example.test`,
+                roleIds: access.roleIds,
                 roleNames: access.roleNames,
                 permissions: access.permissions,
               };
@@ -105,6 +106,7 @@ export const authOptions: NextAuthOptions = {
       if (account?.provider === 'dev-login' || token.isDevUser) {
         if (!isDevOnly()) return {} as typeof token;
         if (user) {
+          token.roleIds = user.roleIds ?? [];
           token.roleNames = user.roleNames ?? [];
           token.permissions = user.permissions ?? [];
           token.isDevUser = true;
@@ -117,10 +119,12 @@ export const authOptions: NextAuthOptions = {
       if (token.email) {
         try {
           const access = await loadAccess(token.email);
+          token.roleIds = access.roleIds;
           token.roleNames = access.roleNames;
           token.permissions = access.permissions;
         } catch (error) {
           console.error('Could not load roles; keeping the previous ones.', error);
+          token.roleIds = token.roleIds ?? [];
           token.roleNames = token.roleNames ?? [];
           token.permissions = token.permissions ?? [];
         }
@@ -131,6 +135,7 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub || '';
+        session.user.roleIds = token.roleIds ?? [];
         session.user.roleNames = token.roleNames ?? [];
         session.user.permissions = token.permissions ?? [];
         if (token.isDevUser) {
