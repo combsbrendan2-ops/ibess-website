@@ -5,7 +5,7 @@ import { audit } from '@/lib/audit';
 
 /** Approve (adds the email to the roster) or deny a join request. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await requireUser('roster.manage');
+  const guard = await requireUser('applications.review');
   if (guard.response) return guard.response;
   const { user } = guard;
   const { id } = await params;

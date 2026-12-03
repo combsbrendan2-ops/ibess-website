@@ -1,14 +1,14 @@
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
 import { authOptions } from './auth';
-import { can, type Permission } from './roles';
-import type { UserRole } from '@/types/next-auth';
+import { can, canAny, type Permission } from './roles';
 
 export type CurrentUser = {
   email: string;
   name: string;
   image: string | null;
-  roles: UserRole[];
+  roleNames: string[];
+  permissions: Permission[];
 };
 
 /** The signed-in user for server components and route handlers, or null. */
@@ -20,24 +20,37 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     email: email.toLowerCase(),
     name: session.user.name ?? '',
     image: session.user.image ?? null,
-    roles: session.user.roles?.length ? session.user.roles : ['USER'],
+    roleNames: session.user.roleNames ?? [],
+    permissions: session.user.permissions ?? [],
   };
 }
 
 type Guard = { user: CurrentUser; response?: undefined } | { user?: undefined; response: NextResponse };
 
-/** For route handlers: returns the user, or a 401/403 response to send back. */
-export async function requireUser(permission?: Permission): Promise<Guard> {
+/**
+ * For route handlers: returns the user, or a 401/403 response to send back.
+ * Pass one permission, or a list where any one is enough.
+ */
+export async function requireUser(permission?: Permission | Permission[]): Promise<Guard> {
   const user = await getCurrentUser();
   if (!user) {
     return { response: NextResponse.json({ error: 'Sign in to continue.' }, { status: 401 }) };
   }
-  if (permission && !can(user.roles, permission)) {
+  const allowed = !permission
+    ? true
+    : Array.isArray(permission)
+      ? canAny(user.permissions, permission)
+      : can(user.permissions, permission);
+  if (!allowed) {
     return {
       response: NextResponse.json({ error: 'Your role does not allow this action.' }, { status: 403 }),
     };
   }
   return { user };
+}
+
+export function forbidden(message: string) {
+  return NextResponse.json({ error: message }, { status: 403 });
 }
 
 export function badRequest(message: string) {

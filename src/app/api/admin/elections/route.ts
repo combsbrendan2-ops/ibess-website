@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
 import { loadElections } from '@/lib/elections';
+import { can } from '@/lib/roles';
 import { badRequest, requireUser, serverError } from '@/lib/session';
 import { audit } from '@/lib/audit';
 
@@ -10,7 +11,11 @@ export async function GET() {
   if (guard.response) return guard.response;
 
   try {
-    const elections = await loadElections({ viewerEmail: guard.user.email, admin: true });
+    const elections = await loadElections({
+      viewerEmail: guard.user.email,
+      admin: true,
+      liveResults: can(guard.user.permissions, 'elections.results'),
+    });
     return NextResponse.json({ elections });
   } catch (error) {
     return serverError(error);
@@ -59,7 +64,12 @@ export async function POST(request: Request) {
     }
 
     await audit(user.email, 'election.created', 'election', election.id, { title, positions: positions.length });
-    const [created] = await loadElections({ viewerEmail: user.email, admin: true, electionId: election.id });
+    const [created] = await loadElections({
+      viewerEmail: user.email,
+      admin: true,
+      liveResults: can(user.permissions, 'elections.results'),
+      electionId: election.id,
+    });
     return NextResponse.json({ election: created }, { status: 201 });
   } catch (error) {
     return serverError(error);

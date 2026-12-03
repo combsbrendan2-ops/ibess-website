@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
 import { loadElections } from '@/lib/elections';
+import { can } from '@/lib/roles';
 import { badRequest, requireUser, serverError } from '@/lib/session';
 import { audit } from '@/lib/audit';
 import type { ElectionStatus } from '@/lib/types';
@@ -35,7 +36,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (error) throw error;
 
     await audit(user.email, 'election.status_changed', 'election', id, { from: current.status, to: status });
-    const [election] = await loadElections({ viewerEmail: user.email, admin: true, electionId: id });
+    const [election] = await loadElections({
+      viewerEmail: user.email,
+      admin: true,
+      liveResults: can(user.permissions, 'elections.results'),
+      electionId: id,
+    });
     return NextResponse.json({ election });
   } catch (error) {
     return serverError(error);

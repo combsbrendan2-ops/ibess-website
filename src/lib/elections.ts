@@ -3,8 +3,10 @@ import type { Candidate, Election, ElectionStatus, Position } from './types';
 
 type Options = {
   viewerEmail: string;
-  /** Admin view: include drafts, every candidacy status, and live vote counts */
+  /** Admin view: include drafts and every candidacy status */
   admin?: boolean;
+  /** Show vote counts before an election closes ("See live results" permission) */
+  liveResults?: boolean;
   electionId?: string;
 };
 
@@ -13,7 +15,12 @@ type Options = {
  * Members see approved candidates, their own candidacies and votes, and
  * results only once an election is closed. Individual ballots are never returned.
  */
-export async function loadElections({ viewerEmail, admin = false, electionId }: Options): Promise<Election[]> {
+export async function loadElections({
+  viewerEmail,
+  admin = false,
+  liveResults = false,
+  electionId,
+}: Options): Promise<Election[]> {
   const supabase = getSupabase();
 
   let electionQuery = supabase
@@ -53,7 +60,7 @@ export async function loadElections({ viewerEmail, admin = false, electionId }: 
 
   return elections.map((election) => {
     const status = election.status as ElectionStatus;
-    const showResults = admin || status === 'closed';
+    const showResults = liveResults || status === 'closed';
 
     const positions: Position[] = (positionsRes.data ?? [])
       .filter((p) => p.election_id === election.id)

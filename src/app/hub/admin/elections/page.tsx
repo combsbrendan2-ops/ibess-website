@@ -13,10 +13,10 @@ export default async function ElectionsAdminPage() {
         title="Run elections"
         description="Create an election, approve candidates for the ballot, then open and close voting. Members can’t see an election while it’s a draft."
       />
-      {can(user.roles, 'elections.manage') ? (
+      {can(user.permissions, 'elections.manage') ? (
         <ElectionsAdmin />
       ) : (
-        <NoAccess what="Only admins can run elections." />
+        <NoAccess what="Running elections needs the “Run elections” permission." />
       )}
     </div>
   );

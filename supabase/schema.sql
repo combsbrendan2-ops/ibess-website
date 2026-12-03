@@ -7,9 +7,9 @@
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------------
--- Users and roles
--- Stored roles: USER, EXEC (board), ADMIN. MEMBER is never stored: anyone
--- whose email is on the roster is a member.
+-- Users: everyone who has signed in. Access comes from roles (below), not
+-- from this table. The roles column is legacy and only read by the one-time
+-- migration further down.
 -- ---------------------------------------------------------------------------
 create table if not exists users (
   id          uuid primary key default gen_random_uuid(),
@@ -32,6 +32,61 @@ create table if not exists roster (
   added_by    text,
   created_at  timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------------------------
+-- Roles and who holds them
+--
+-- Permissions are defined in the app (src/lib/roles.ts). Each role lists the
+-- permissions it grants; admins edit roles on the hub's Roles page.
+--   member - built in: everyone on the roster holds it automatically
+--   admin  - built in: always has every permission, can't be deleted
+-- Assignments are keyed by email, so people on the roster can be given roles
+-- before they ever sign in.
+-- ---------------------------------------------------------------------------
+create table if not exists roles (
+  id          text primary key default gen_random_uuid()::text,
+  name        text not null unique,
+  description text not null default '',
+  permissions text[] not null default '{}',
+  is_system   boolean not null default false,
+  sort_order  integer not null default 100,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists role_assignments (
+  email       text not null,
+  role_id     text not null references roles(id) on delete cascade,
+  assigned_by text,
+  created_at  timestamptz not null default now(),
+  primary key (email, role_id)
+);
+
+create index if not exists role_assignments_role_idx on role_assignments (role_id);
+
+-- Starting roles, matching how access worked before roles were editable.
+-- "on conflict do nothing" keeps any changes made in the hub.
+insert into roles (id, name, description, permissions, is_system, sort_order) values
+  ('member', 'Cohort member', 'Everyone on the cohort roster.',
+     array['hub.access', 'elections.participate'], true, 0),
+  ('exec', 'Executive board', 'Board members. Manage the roster and review applications.',
+     array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review'], false, 10),
+  ('admin', 'Admin', 'Full access. Always has every permission.',
+     array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review',
+           'elections.manage', 'elections.results', 'roles.assign', 'roles.manage'], true, 1000)
+on conflict (id) do nothing;
+
+-- One-time migration from the old users.roles column (EXEC / ADMIN).
+-- Clearing the old values afterwards keeps re-runs from undoing changes
+-- made in the hub.
+insert into role_assignments (email, role_id, assigned_by)
+  select email, 'admin', 'migration' from users where 'ADMIN' = any(roles)
+  on conflict do nothing;
+insert into role_assignments (email, role_id, assigned_by)
+  select email, 'exec', 'migration' from users
+  where 'EXEC' = any(roles) and exists (select 1 from roles where id = 'exec')
+  on conflict do nothing;
+update users set roles = array['USER'] where roles <> array['USER'];
 
 -- ---------------------------------------------------------------------------
 -- Requests to join the roster, from the public application form.
@@ -126,3 +181,5 @@ alter table election_positions  enable row level security;
 alter table exec_applications   enable row level security;
 alter table votes               enable row level security;
 alter table audit_log           enable row level security;
+alter table roles               enable row level security;
+alter table role_assignments    enable row level security;

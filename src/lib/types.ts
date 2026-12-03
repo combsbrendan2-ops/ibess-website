@@ -1,5 +1,4 @@
 // Shapes shared between API routes and client components.
-import type { UserRole } from '@/types/next-auth';
 
 export type RosterEntry = {
   email: string;
@@ -8,6 +7,16 @@ export type RosterEntry = {
   created_at: string;
   /** Has this person signed in at least once? */
   signedIn: boolean;
+  /** Roles given by hand (Member is implied by being on the roster) */
+  roleIds: string[];
+};
+
+/** Someone who holds a role but isn't on the roster, e.g. an admin. */
+export type OffRosterPerson = {
+  email: string;
+  name: string;
+  signedIn: boolean;
+  roleIds: string[];
 };
 
 export type JoinRequestStatus = 'pending' | 'approved' | 'denied';
@@ -20,17 +29,6 @@ export type JoinRequest = {
   status: JoinRequestStatus;
   reviewed_by: string | null;
   reviewed_at: string | null;
-  created_at: string;
-};
-
-export type HubUser = {
-  id: string;
-  email: string;
-  name: string;
-  image: string | null;
-  /** Stored roles only (EXEC/ADMIN); membership comes from the roster */
-  roles: UserRole[];
-  onRoster: boolean;
   created_at: string;
 };
 

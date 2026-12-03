@@ -13,10 +13,10 @@ export default async function ApplicationsPage() {
         title="Applications"
         description="People who applied at /apply to join the cohort roster. Approving adds their email to the roster so they can sign in right away."
       />
-      {can(user.roles, 'roster.manage') ? (
+      {can(user.permissions, 'applications.review') ? (
         <JoinRequestsReview />
       ) : (
-        <NoAccess what="Reviewing applications is limited to the executive board and admins." />
+        <NoAccess what="Reviewing applications is limited to roles with “Review applications”." />
       )}
     </div>
   );

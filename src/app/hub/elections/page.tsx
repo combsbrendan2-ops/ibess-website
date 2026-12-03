@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/session';
-import { isMember } from '@/lib/roles';
+import { can } from '@/lib/roles';
 import { NoAccess, PageHeader } from '@/components/hub/ui';
 import ElectionsBoard from '@/components/hub/ElectionsBoard';
 
@@ -14,7 +14,7 @@ export default async function ElectionsPage() {
         title="Board elections"
         description="Run for an executive board position, or vote for the candidates on the ballot. Ballots are private: only totals are shown."
       />
-      {isMember(user.roles) ? (
+      {can(user.permissions, 'elections.participate') ? (
         <ElectionsBoard />
       ) : (
         <NoAccess what="Elections are open to accepted members." />
