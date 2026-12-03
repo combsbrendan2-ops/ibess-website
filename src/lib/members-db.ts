@@ -89,6 +89,7 @@ export function assembleDirectory(
       email: r.email,
       name: user?.name || r.name || r.email,
       photo_url: profile?.photo_path ? photoUrl(profile.photo_path) : user?.image || null,
+      has_uploaded_photo: !!profile?.photo_path,
       grad_year: gradYear,
       alumni: isAlumni(gradYear, override, now),
       alumni_override: override,

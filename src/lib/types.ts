@@ -114,6 +114,8 @@ export type DirectoryPerson = MemberProfile & {
   email: string;
   name: string;
   photo_url: string | null;
+  /** True when the photo is an uploaded headshot rather than the Google image. */
+  has_uploaded_photo: boolean;
   grad_year: number | null;
   alumni: boolean;
   hidden: boolean;

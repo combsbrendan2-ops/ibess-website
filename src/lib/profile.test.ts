@@ -20,6 +20,7 @@ function person(over: Partial<DirectoryPerson> = {}): DirectoryPerson {
     email: 'jo@umich.edu',
     name: 'Jo Smith',
     photo_url: null,
+    has_uploaded_photo: false,
     grad_year: null,
     alumni: false,
     hidden: false,
@@ -118,6 +119,8 @@ test('redactForViewer keeps public data and drops unknown properties', () => {
   assert.equal(out[0].email, 'v@x');
   assert.equal(out[0].linkedin_url, 'https://linkedin.com/in/v');
   assert.equal((out[1] as any).secret, undefined);
+  const uploaded = redactForViewer([person({ photo_url: 'https://cdn/a.jpg', has_uploaded_photo: true })], false);
+  assert.equal(uploaded[0].has_uploaded_photo, true);
   const hidden = person({ hidden: true });
   assert.equal(redactForViewer([hidden], true).length, 1);
 });

@@ -114,6 +114,12 @@ export const ADMIN_ROLE_ID = 'admin';
 export const MEMBER_ROLE_ID = 'member';
 export const ALUMNI_ROLE_ID = 'alumni';
 
+/** Why the Alumni role can't be given or taken away by hand. */
+export const ALUMNI_ROLE_MESSAGE = 'Alumni comes from the class year. Set the class year or alumni status instead.';
+
+/** Member and Alumni come from the roster and class year, so nobody assigns them by hand. */
+export const isRosterRole = (id: string) => id === MEMBER_ROLE_ID || id === ALUMNI_ROLE_ID;
+
 export type Role = {
   id: string;
   name: string;
@@ -170,7 +176,7 @@ export function holdsAll(actor: readonly string[], wanted: readonly Permission[]
 
 /** Can someone with `actor` permissions give or take away this role? */
 export function canAssignRole(actor: readonly string[], role: Pick<Role, 'id' | 'permissions'>): boolean {
-  if (role.id === MEMBER_ROLE_ID || role.id === ALUMNI_ROLE_ID) return false; // comes from the roster
+  if (isRosterRole(role.id)) return false; // comes from the roster and class year
   return can(actor, 'roles.assign') && holdsAll(actor, rolePermissions(role));
 }
 

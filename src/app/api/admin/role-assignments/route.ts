@@ -4,7 +4,7 @@ import { badRequest, forbidden, requireUser, serverError } from '@/lib/session';
 import { audit } from '@/lib/audit';
 import { countOtherAdmins, listRoles, loadAssignments } from '@/lib/access';
 import { isValidEmail } from '@/lib/roster';
-import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, canAssignRole } from '@/lib/roles';
+import { ADMIN_ROLE_ID, ALUMNI_ROLE_ID, ALUMNI_ROLE_MESSAGE, MEMBER_ROLE_ID, canAssignRole } from '@/lib/roles';
 
 const MAX_PEOPLE = 500;
 
@@ -44,6 +44,7 @@ export async function POST(request: Request) {
       if (id === MEMBER_ROLE_ID) {
         return badRequest(`${role.name} comes from the roster. Add or remove the person from the roster instead.`);
       }
+      if (id === ALUMNI_ROLE_ID) return badRequest(ALUMNI_ROLE_MESSAGE);
       if (!canAssignRole(user.permissions, role)) {
         return forbidden(`You can’t give or take away ${role.name}: it has permissions you don’t have.`);
       }

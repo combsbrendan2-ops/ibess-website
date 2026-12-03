@@ -1,15 +1,23 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MagnifyingGlassIcon } from '@heroicons/react/20/solid';
+import toast from 'react-hot-toast';
+import { ArrowLeftIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/20/solid';
 import { api } from '@/lib/api-client';
-import type { Permission } from '@/lib/roles';
-import type { DirectoryPerson } from '@/lib/types';
+import { ADMIN_ROLE_ID, can, canAssignRole, isRosterRole, type Permission, type RoleWithCount } from '@/lib/roles';
+import type { DirectoryPerson, OffRosterPerson } from '@/lib/types';
 import { FIELD_INTERESTS, MAJORS, matchesQuery } from '@/lib/profile';
-import { Notice, buttonClass, inputClass, labelClass } from '@/components/hub/ui';
+import { Badge, Notice, Panel, buttonClass, inputClass, labelClass } from '@/components/hub/ui';
+import AddPeopleForm from './AddPeopleForm';
+import AdminMemberControls from './AdminMemberControls';
+import BulkRoleBar from './BulkRoleBar';
 import MemberCard from './MemberCard';
+import OnboardingSettings from './OnboardingSettings';
+import ProfileForm from './ProfileForm';
 import ProfilePanel from './ProfilePanel';
+import SlideOver from './SlideOver';
 
 type DirectoryData = { people: DirectoryPerson[]; clubs: string[]; companies: string[] };
+type Tool = 'add' | 'settings' | null;
 type Filters = { cls: string; major: string; field: string; club: string; company: string };
 
 const ALL = '';
@@ -84,11 +92,20 @@ export default function MembersDirectory({
   currentEmail: string;
   permissions: Permission[];
 }) {
-  // Reserved for the admin layer (roles, hide, edit)
-  void currentEmail;
-  void permissions;
+  const canView = can(permissions, 'roster.view');
+  const canEdit = can(permissions, 'roster.edit');
+  const canAssign = can(permissions, 'roles.assign');
 
   const [data, setData] = useState<DirectoryData | null>(null);
+  const [roles, setRoles] = useState<RoleWithCount[]>([]);
+  // Role holders who aren't on the roster (roster.view only)
+  const [others, setOthers] = useState<OffRosterPerson[]>([]);
+  const [tool, setTool] = useState<Tool>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [addingEmail, setAddingEmail] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -96,18 +113,88 @@ export default function MembersDirectory({
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const cardRef = useRef<HTMLButtonElement | null>(null);
 
+  // The open person's email, so a reload keeps the panel on them (the board always gets emails)
+  const openEmail = useRef<string | null>(null);
+
+  const loadOthers = useCallback(async () => {
+    if (!canView) return;
+    try {
+      const roster = await api<{ others: OffRosterPerson[] }>('/api/admin/roster');
+      setOthers(roster.others);
+    } catch {
+      // The list is a convenience; the directory still works without it
+    }
+  }, [canView]);
+
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      setData(await api<DirectoryData>('/api/members'));
+      const next = await api<DirectoryData>('/api/members');
+      setData(next);
+      const email = openEmail.current;
+      if (email) {
+        const index = next.people.findIndex((p) => p.email === email);
+        setOpenIndex(index >= 0 ? index : null);
+        if (index < 0) {
+          openEmail.current = null;
+          setEditing(false);
+        }
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     }
   }, []);
 
+  /** Reload the directory and the off-roster list after a board change. */
+  const reload = useCallback(async () => {
+    await Promise.all([load(), loadOthers()]);
+  }, [load, loadOthers]);
+
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!canView) return;
+    loadOthers();
+    api<{ roles: RoleWithCount[] }>('/api/admin/roles')
+      .then((d) => setRoles(d.roles))
+      .catch(() => {});
+  }, [canView, loadOthers]);
+
+  const roleById = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
+  const roleNames = useCallback(
+    (ids: string[] | undefined) =>
+      (ids ?? [])
+        .map((id) => roleById.get(id))
+        .filter((r): r is RoleWithCount => !!r && !isRosterRole(r.id))
+        .map((r) => ({ id: r.id, name: r.name })),
+    [roleById]
+  );
+  const assignable = useMemo(
+    () => roles.filter((r) => !isRosterRole(r.id) && canAssignRole(permissions, r)),
+    [roles, permissions]
+  );
+  const notOnRoster = useMemo(() => others.filter((o) => !o.signedIn), [others]);
+
+  /** Give or take away roles. Asks first when admins would remove their own Admin role. */
+  const changeRoles = useCallback(
+    async (emails: string[], add: string[], remove: string[]) => {
+      if (remove.includes(ADMIN_ROLE_ID) && emails.includes(currentEmail)) {
+        if (!window.confirm('Take away your own Admin role? You may lose access to these tools.')) return false;
+      }
+      const { assignments } = await api<{ assignments: Record<string, string[]> }>('/api/admin/role-assignments', {
+        method: 'POST',
+        body: JSON.stringify({ emails, add, remove }),
+      });
+      const update = <T extends { email: string; roleIds?: string[] }>(p: T): T =>
+        p.email && p.email in assignments ? { ...p, roleIds: assignments[p.email] } : p;
+      setData((d) => d && { ...d, people: d.people.map(update) });
+      setOthers((list) => list.map(update).filter((p) => p.roleIds.length > 0));
+      return true;
+    },
+    [currentEmail]
+  );
 
   const people = useMemo(() => data?.people ?? [], [data]);
 
@@ -126,6 +213,66 @@ export default function MembersDirectory({
     [people, filters, query]
   );
 
+  const shownEmails = useMemo(() => shown.map(({ person }) => person.email).filter(Boolean), [shown]);
+  const allShownSelected = shownEmails.length > 0 && shownEmails.every((e) => selected.has(e));
+  const toggleSelected = (email: string, on: boolean) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (on) next.add(email);
+      else next.delete(email);
+      return next;
+    });
+  const toggleAllShown = () =>
+    setSelected((s) => {
+      const next = new Set(s);
+      for (const e of shownEmails) {
+        if (allShownSelected) next.delete(e);
+        else next.add(e);
+      }
+      return next;
+    });
+
+  async function bulkApply(roleId: string, action: 'add' | 'remove') {
+    const role = roleById.get(roleId);
+    if (!role || selected.size === 0) return false;
+    const emails = [...selected];
+    setBulkBusy(true);
+    try {
+      const done = await changeRoles(emails, action === 'add' ? [roleId] : [], action === 'remove' ? [roleId] : []);
+      if (done) {
+        const n = `${emails.length} ${emails.length === 1 ? 'person' : 'people'}`;
+        toast.success(action === 'add' ? `${role.name} given to ${n}` : `${role.name} taken away from ${n}`);
+        setSelected(new Set());
+      }
+      return done;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+      return false;
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function addToRoster(person: OffRosterPerson) {
+    setAddingEmail(person.email);
+    try {
+      const text = person.name ? `${person.name} <${person.email}>` : person.email;
+      await api('/api/admin/roster', { method: 'POST', body: JSON.stringify({ text }) });
+      toast.success(`${person.name || person.email} added to the roster`);
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAddingEmail(null);
+    }
+  }
+
+  const toggleTool = (next: Exclude<Tool, null>) => setTool((t) => (t === next ? null : next));
+  const toggleSelecting = () => {
+    setSelecting((on) => !on);
+    setSelected(new Set());
+  };
+
   const filtering = query.trim() !== '' || Object.values(filters).some(Boolean);
   const setFilter = (key: keyof Filters) => (value: string) => setFilters((f) => ({ ...f, [key]: value }));
   const clearFilters = () => {
@@ -136,6 +283,8 @@ export default function MembersDirectory({
   const open = openIndex === null ? null : (people[openIndex] ?? null);
   const closePanel = useCallback(() => {
     setOpenIndex(null);
+    setEditing(false);
+    openEmail.current = null;
     // The focus trap restores focus too; this covers browsers that don't focus a button on click
     requestAnimationFrame(() => {
       if (cardRef.current && document.contains(cardRef.current)) cardRef.current.focus();
@@ -153,8 +302,49 @@ export default function MembersDirectory({
     );
   }
 
+  const editTitleId = 'edit-profile-title';
+
   return (
     <div className="space-y-6">
+      {(canEdit || canAssign) && (
+        <div className="flex flex-wrap gap-2">
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => toggleTool('add')}
+              aria-expanded={tool === 'add'}
+              className={`${buttonClass.primary} h-10 py-0`}
+            >
+              <PlusIcon aria-hidden className="size-4" />
+              Add people
+            </button>
+          )}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => toggleTool('settings')}
+              aria-expanded={tool === 'settings'}
+              className={`${buttonClass.secondary} h-10 py-0`}
+            >
+              Directory settings
+            </button>
+          )}
+          {canAssign && (
+            <button
+              type="button"
+              onClick={toggleSelecting}
+              aria-pressed={selecting}
+              className={`${buttonClass.secondary} h-10 py-0 ${selecting ? 'border-ink bg-mist text-ink' : ''}`}
+            >
+              {selecting ? 'Done selecting' : 'Select'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {canEdit && tool === 'add' && <AddPeopleForm onAdded={reload} onCancel={() => setTool(null)} />}
+      {canEdit && tool === 'settings' && <OnboardingSettings onClose={() => setTool(null)} />}
+
       <div className="space-y-3">
         <div>
           <label htmlFor="member-search" className={`${labelClass} mb-1`}>
@@ -241,8 +431,16 @@ export default function MembersDirectory({
             <li key={index} className="min-w-0">
               <MemberCard
                 person={person}
+                roleNames={canView ? roleNames(person.roleIds) : undefined}
+                selection={
+                  selecting && person.email
+                    ? { checked: selected.has(person.email), onChange: (on) => toggleSelected(person.email, on) }
+                    : undefined
+                }
                 onOpen={(_, card) => {
                   cardRef.current = card;
+                  openEmail.current = person.email || null;
+                  setEditing(false);
                   setOpenIndex(index);
                 }}
               />
@@ -251,7 +449,105 @@ export default function MembersDirectory({
         </ul>
       )}
 
-      {open && <ProfilePanel person={open} onClose={closePanel} />}
+      {canAssign && selecting && data && (
+        <BulkRoleBar
+          selectedCount={selected.size}
+          shownCount={shownEmails.length}
+          allShownSelected={allShownSelected}
+          roles={assignable}
+          busy={bulkBusy}
+          onToggleAll={toggleAllShown}
+          onClear={() => setSelected(new Set())}
+          onApply={bulkApply}
+        />
+      )}
+
+      {canView && notOnRoster.length > 0 && (
+        <section aria-labelledby="not-on-roster-title" className="space-y-3 pt-2">
+          <div>
+            <h2 id="not-on-roster-title" className="text-lg font-semibold text-ink">
+              Not on the roster
+            </h2>
+            <p className="text-sm text-slate">
+              These people hold a role but have never signed in. They join the roster when they first sign in.
+            </p>
+          </div>
+          <Panel>
+            <ul className="divide-y divide-rule">
+              {notOnRoster.map((p) => (
+                <li key={p.email} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-ink">{p.name || p.email}</p>
+                    {p.name && <p className="truncate text-slate">{p.email}</p>}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {roleNames(p.roleIds).map((r) => (
+                      <Badge key={r.id} size="sm" tone={r.id === ADMIN_ROLE_ID ? 'cobalt' : 'neutral'}>
+                        {r.name}
+                      </Badge>
+                    ))}
+                  </div>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => addToRoster(p)}
+                      disabled={addingEmail !== null}
+                      className={`${buttonClass.secondary} py-2`}
+                    >
+                      {addingEmail === p.email ? 'Adding…' : 'Add to roster'}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </section>
+      )}
+
+      {open && editing && canEdit && (
+        <SlideOver labelledBy={editTitleId} onClose={closePanel} wide closeLabel="Close editor">
+          <div className="space-y-6">
+            <div>
+              <button type="button" onClick={() => setEditing(false)} className={`${buttonClass.quiet} -ml-3`}>
+                <ArrowLeftIcon aria-hidden className="size-4" />
+                Back to profile
+              </button>
+              <h2 id={editTitleId} className="mt-2 break-words font-wide text-xl font-bold tracking-tight text-ink">
+                Edit {open.name}
+              </h2>
+            </div>
+            <ProfileForm
+              key={open.email}
+              initial={open}
+              gradYearLocked={open.grad_year !== null}
+              saveUrl={`/api/members/${encodeURIComponent(open.email)}/profile`}
+              photoUrl={`/api/members/${encodeURIComponent(open.email)}/photo`}
+              adminFields
+              showPreview={false}
+              onSaved={() => void load()}
+            />
+          </div>
+        </SlideOver>
+      )}
+      {open && !(editing && canEdit) && (
+        <ProfilePanel person={open} onClose={closePanel}>
+          {(canEdit || canAssign) && open.email && (
+            <AdminMemberControls
+              key={open.email}
+              person={open}
+              permissions={permissions}
+              roles={roles}
+              onEdit={() => setEditing(true)}
+              onChanged={load}
+              onRemoved={async () => {
+                closePanel();
+                await reload();
+              }}
+              changeRoles={changeRoles}
+            />
+          )}
+        </ProfilePanel>
+      )}
     </div>
   );
 }

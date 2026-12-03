@@ -5,7 +5,7 @@ import { cleanRosterEdit, parseRosterText } from '@/lib/roster';
 import { audit } from '@/lib/audit';
 import { deleteMemberData } from '@/lib/members-db';
 import { listRoles, loadAssignments } from '@/lib/access';
-import { MEMBER_ROLE_ID, canAssignRole } from '@/lib/roles';
+import { ALUMNI_ROLE_ID, ALUMNI_ROLE_MESSAGE, MEMBER_ROLE_ID, canAssignRole } from '@/lib/roles';
 import type { OffRosterPerson, RosterEntry } from '@/lib/types';
 
 const MAX_ENTRIES = 500;
@@ -88,6 +88,7 @@ export async function POST(request: Request) {
   const roleIds = [
     ...new Set((Array.isArray(body.roleIds) ? body.roleIds : []).filter((id: unknown) => typeof id === 'string')),
   ].filter((id) => id !== MEMBER_ROLE_ID) as string[];
+  if (roleIds.includes(ALUMNI_ROLE_ID)) return badRequest(ALUMNI_ROLE_MESSAGE);
 
   try {
     const supabase = getSupabase();

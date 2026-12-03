@@ -66,9 +66,6 @@ const withoutKey = (e: Errors, key: string): Errors => {
 
 const blankRow = (r: Row) => !r.company.trim() && !r.role.trim() && !r.term.trim();
 
-/** Uploaded headshots live in the Supabase bucket; anything else is the Google image. */
-const isUploadedPhoto = (url: string | null) => !!url && url.includes('/storage/v1/object/public/headshots/');
-
 const tooLong = (v: string, max: number) => (v.trim().length > max ? `Shorten this to ${max} characters or fewer.` : '');
 
 /** The error for one field key, or '' when it's fine. */
@@ -161,6 +158,7 @@ export default function ProfileForm({
   saveUrl,
   photoUrl,
   adminFields = false,
+  showPreview = true,
   onSaved,
 }: {
   initial: DirectoryPerson;
@@ -170,6 +168,8 @@ export default function ProfileForm({
   /** POST/DELETE endpoint for the headshot, e.g. /api/profile/photo */
   photoUrl: string;
   adminFields?: boolean;
+  /** The live card preview beside the form. Off where the form sits in a narrow panel. */
+  showPreview?: boolean;
   onSaved?: (person: DirectoryPerson) => void;
 }) {
   const [person, setPerson] = useState(initial);
@@ -304,8 +304,8 @@ export default function ProfileForm({
     setCropFile(file);
   };
 
-  const applyPhoto = (photo_url: string | null) => {
-    const next = { ...person, photo_url };
+  const applyPhoto = (photo_url: string | null, has_uploaded_photo: boolean) => {
+    const next = { ...person, photo_url, has_uploaded_photo };
     setPerson(next);
     onSaved?.(next);
   };
@@ -323,7 +323,7 @@ export default function ProfileForm({
     if (!response.ok) throw new Error(data.error || 'The photo didn’t upload. Try again.');
     setCropFile(null);
     setPhotoError('');
-    applyPhoto(data.photo_url ?? null);
+    applyPhoto(data.photo_url ?? null, true);
     toast.success('Photo updated');
   };
 
@@ -335,7 +335,7 @@ export default function ProfileForm({
       if (!response) throw new Error('The photo wasn’t removed. Check your connection and try again.');
       const data = (await response.json().catch(() => ({}))) as { photo_url?: string | null; error?: string };
       if (!response.ok) throw new Error(data.error || 'The photo wasn’t removed. Try again.');
-      applyPhoto(data.photo_url ?? null);
+      applyPhoto(data.photo_url ?? null, false);
       toast.success('Photo removed');
     } catch (err) {
       setPhotoError(err instanceof Error ? err.message : 'The photo wasn’t removed. Try again.');
@@ -391,22 +391,27 @@ export default function ProfileForm({
     }
   };
 
-  const hasUpload = isUploadedPhoto(person.photo_url);
+  const hasUpload = person.has_uploaded_photo;
   const availableClubs = clubOptions.filter((c) => !draft.clubs.some((d) => d.toLowerCase() === c.toLowerCase()));
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start">
-      <aside aria-labelledby="pf-preview-title" className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1">
-        <h2 id="pf-preview-title" className="text-sm font-semibold text-graphite">
-          Preview
-        </h2>
-        <p className="mt-1 text-sm text-slate">Your card in the directory. Select it to see your full profile.</p>
-        <div className="mx-auto mt-3 max-w-[240px]">
-          <MemberCard person={preview} onOpen={() => setPreviewOpen(true)} />
-        </div>
-      </aside>
+    <div
+      className={`grid grid-cols-[minmax(0,1fr)] gap-8 ${showPreview ? 'lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start' : ''}`}
+    >
+      {showPreview && (
+        <aside aria-labelledby="pf-preview-title" className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1">
+          <h2 id="pf-preview-title" className="text-sm font-semibold text-graphite">
+            Preview
+          </h2>
+          <p className="mt-1 text-sm text-slate">Your card in the directory. Select it to see your full profile.</p>
+          <div className="mx-auto mt-3 max-w-[240px]">
+            <MemberCard person={preview} onOpen={() => setPreviewOpen(true)} />
+          </div>
+        </aside>
+      )}
 
-      <form noValidate onSubmit={submit} className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
+      {/* A size container, so the field grids fit both the page and the board's narrow edit panel */}
+      <form noValidate onSubmit={submit} className="@container min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
         {serverError && (
           <div
             ref={alertRef}
@@ -414,7 +419,7 @@ export default function ProfileForm({
             tabIndex={-1}
             className="rounded-xl border border-alert/30 bg-alert-soft px-5 py-4 text-sm text-alert focus:outline-none"
           >
-            <p className="font-semibold">Your profile wasn’t saved</p>
+            <p className="font-semibold">{adminFields ? 'The profile wasn’t saved' : 'Your profile wasn’t saved'}</p>
             <p className="mt-1">{serverError}</p>
           </div>
         )}
@@ -490,7 +495,7 @@ export default function ProfileForm({
         <Section title="Majors" description="Choose all that apply.">
           <fieldset>
             <legend className="sr-only">Majors</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
               {MAJORS.map((m) => (
                 <CheckOption
                   key={m.value}
@@ -526,7 +531,7 @@ export default function ProfileForm({
         <Section title="Field interests" description="Where you’d like to work. Choose all that apply.">
           <fieldset>
             <legend className="sr-only">Field interests</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
               {FIELD_INTERESTS.map((f) => (
                 <CheckOption
                   key={f}
@@ -592,7 +597,7 @@ export default function ProfileForm({
           </datalist>
           <FieldError id={fieldId('clubs')} message={clubError} />
           {draft.clubs.length > 0 && (
-            <ul aria-label="Your clubs" className="mt-3 flex flex-wrap gap-2">
+            <ul aria-label={adminFields ? 'Clubs' : 'Your clubs'} className="mt-3 flex flex-wrap gap-2">
               {draft.clubs.map((c) => (
                 <li
                   key={c}
@@ -622,7 +627,7 @@ export default function ProfileForm({
               return (
                 <li key={r.key} className="rounded-lg border border-rule p-4">
                   <p className="sr-only">Experience {i + 1}</p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-3 @xl:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]">
                     <div>
                       <label htmlFor={id('kind')} className={labelClass}>
                         Type
@@ -657,7 +662,7 @@ export default function ProfileForm({
                     ))}
                   </div>
                   <div className="mt-3 flex flex-wrap items-end gap-x-4 gap-y-3">
-                    <div className="w-full min-w-0 sm:w-56">
+                    <div className="w-full min-w-0 @lg:w-56">
                       <label htmlFor={id('term')} className={labelClass}>
                         Term
                       </label>
@@ -734,7 +739,7 @@ export default function ProfileForm({
                 onChange={(e) => edit({ show_email: e.target.checked })}
                 className="size-4 accent-ink"
               />
-              Show my email to members
+              {adminFields ? 'Show their email to members' : 'Show my email to members'}
             </label>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-graphite">
               <input
@@ -743,10 +748,10 @@ export default function ProfileForm({
                 onChange={(e) => edit({ show_linkedin: e.target.checked })}
                 className="size-4 accent-ink"
               />
-              Show my LinkedIn to members
+              {adminFields ? 'Show their LinkedIn to members' : 'Show my LinkedIn to members'}
             </label>
           </div>
-          <p className="mt-2 text-sm text-slate">The board can always see your email.</p>
+          <p className="mt-2 text-sm text-slate">{adminFields ? 'The board can always see their email.' : 'The board can always see your email.'}</p>
         </Section>
 
         <div className="flex justify-end">

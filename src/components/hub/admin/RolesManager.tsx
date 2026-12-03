@@ -6,6 +6,7 @@ import { api } from '@/lib/api-client';
 import {
   ADMIN_ROLE_ID,
   ALL_PERMISSIONS,
+  ALUMNI_ROLE_ID,
   MEMBER_ROLE_ID,
   PERMISSIONS,
   PERMISSION_GROUPS,
@@ -29,6 +30,7 @@ const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((
 
 function holdersLabel(role: RoleWithCount) {
   if (role.id === MEMBER_ROLE_ID) return `Everyone on the roster (${role.holders})`;
+  if (role.id === ALUMNI_ROLE_ID) return `Alumni on the roster (${role.holders})`;
   return `${role.holders} ${role.holders === 1 ? 'person' : 'people'}`;
 }
 
@@ -218,6 +220,12 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
             {!isNew && selected!.id === MEMBER_ROLE_ID && (
               <p className="text-sm text-slate">
                 Everyone on the cohort roster holds this role automatically. Its permissions are what every member gets.
+              </p>
+            )}
+            {!isNew && selected!.id === ALUMNI_ROLE_ID && (
+              <p className="text-sm text-slate">
+                People on the roster hold this role instead of Cohort member once their class year has passed, or when
+                the board marks them as alumni. Board roles they hold stay. Its permissions are what every alum gets.
               </p>
             )}
             {isAdminRole && (

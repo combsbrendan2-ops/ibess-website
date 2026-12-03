@@ -3,11 +3,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 
 /** Keep keyboard focus inside `root` while it's open, and give it back on close. */
+/** Open traps, newest last. Only the newest one handles keys, so Escape closes just the top overlay. */
+const openTraps: symbol[] = [];
+
 export function useFocusTrap(root: React.RefObject<HTMLElement | null>, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => {
+    const token = Symbol('focus-trap');
+    openTraps.push(token);
     const previous = document.activeElement as HTMLElement | null;
     const el = root.current;
     const focusable = () =>
@@ -23,6 +28,7 @@ export function useFocusTrap(root: React.RefObject<HTMLElement | null>, onClose:
     }
 
     const onKey = (e: KeyboardEvent) => {
+      if (openTraps[openTraps.length - 1] !== token) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         close.current();
@@ -44,6 +50,7 @@ export function useFocusTrap(root: React.RefObject<HTMLElement | null>, onClose:
     document.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('keydown', onKey, true);
+      openTraps.splice(openTraps.indexOf(token), 1);
       if (previous && document.contains(previous)) previous.focus();
     };
   }, [root]);

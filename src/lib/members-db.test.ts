@@ -49,6 +49,8 @@ test('an uploaded photo beats the Google image', () => {
   assert.equal(by['a@umich.edu'], 'https://cdn/a.jpg');
   assert.equal(by['b@umich.edu'], 'https://g/b.png');
   assert.equal(by['c@umich.edu'], null);
+  const uploaded = Object.fromEntries(out.map((p) => [p.email, p.has_uploaded_photo]));
+  assert.deepEqual(uploaded, { 'a@umich.edu': true, 'b@umich.edu': false, 'c@umich.edu': false });
 });
 
 test('experiences are current first, then by sort_order', () => {

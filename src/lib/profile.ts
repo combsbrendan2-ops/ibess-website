@@ -175,6 +175,7 @@ export function redactForViewer(people: DirectoryPerson[], canSeeAdmin: boolean)
       linkedin_url: p.show_linkedin ? p.linkedin_url : '',
       name: p.name,
       photo_url: p.photo_url,
+      has_uploaded_photo: p.has_uploaded_photo,
       grad_year: p.grad_year,
       alumni: p.alumni,
       hidden: p.hidden,
