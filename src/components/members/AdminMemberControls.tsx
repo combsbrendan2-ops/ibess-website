@@ -38,6 +38,9 @@ export default function AdminMemberControls({
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const [savingRole, setSavingRole] = useState<{ id: string; give: boolean } | null>(null);
+  // The display name falls back to the email when the roster has no name
+  const [nameDraft, setNameDraft] = useState(person.name === person.email ? '' : person.name);
+  const [nameError, setNameError] = useState('');
 
   if (!canEdit && !canAssign) return null;
 
@@ -54,6 +57,25 @@ export default function AdminMemberControls({
       toast.success(done);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Before first sign-in the roster name is what everyone sees, so the board can fix it. */
+  async function saveName(event: FormEvent) {
+    event.preventDefault();
+    setBusy('name');
+    setNameError('');
+    try {
+      await api(`/api/admin/roster?email=${encodeURIComponent(person.email)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: nameDraft.trim() }),
+      });
+      await onChanged();
+      toast.success('Name saved');
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : 'The name wasn’t saved. Try again.');
     } finally {
       setBusy(null);
     }
@@ -125,6 +147,44 @@ export default function AdminMemberControls({
           </div>
           {person.hidden && (
             <p className="-mt-3 text-sm text-slate">Members can’t see this profile. The board still can.</p>
+          )}
+
+          {person.signedIn === false && (
+            <form onSubmit={saveName}>
+              <label htmlFor="roster-name" className={labelClass}>
+                Name before sign-in
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                <input
+                  id="roster-name"
+                  value={nameDraft}
+                  maxLength={80}
+                  autoComplete="off"
+                  onChange={(e) => {
+                    setNameDraft(e.target.value);
+                    setNameError('');
+                  }}
+                  aria-describedby="roster-name-hint"
+                  aria-invalid={!!nameError}
+                  className={`${inputClass} min-w-0 flex-1 basis-48`}
+                />
+                <button
+                  type="submit"
+                  disabled={busy !== null || nameDraft.trim() === (person.name === person.email ? '' : person.name)}
+                  className={buttonClass.secondary}
+                >
+                  {busy === 'name' ? 'Saving…' : 'Save name'}
+                </button>
+              </div>
+              <p id="roster-name-hint" className="mt-1.5 text-sm text-slate">
+                Shown until they first sign in. After that, their Google name is used.
+              </p>
+              {nameError && (
+                <p role="alert" className="mt-1.5 text-sm text-alert">
+                  {nameError}
+                </p>
+              )}
+            </form>
           )}
 
           <div>

@@ -105,6 +105,14 @@ export default function MembersDirectory({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  // The board editor has unsaved changes
+  const [editDirty, setEditDirtyState] = useState(false);
+  // Also in a ref, so Esc pressed right after typing sees the change before the re-render
+  const editDirtyRef = useRef(false);
+  const setEditDirty = useCallback((dirty: boolean) => {
+    editDirtyRef.current = dirty;
+    setEditDirtyState(dirty);
+  }, []);
   const [addingEmail, setAddingEmail] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -138,12 +146,13 @@ export default function MembersDirectory({
         if (index < 0) {
           openEmail.current = null;
           setEditing(false);
+          setEditDirty(false);
         }
       }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     }
-  }, []);
+  }, [setEditDirty]);
 
   /** Reload the directory and the off-roster list after a board change. */
   const reload = useCallback(async () => {
@@ -284,12 +293,13 @@ export default function MembersDirectory({
   const closePanel = useCallback(() => {
     setOpenIndex(null);
     setEditing(false);
+    setEditDirty(false);
     openEmail.current = null;
     // The focus trap restores focus too; this covers browsers that don't focus a button on click
     requestAnimationFrame(() => {
       if (cardRef.current && document.contains(cardRef.current)) cardRef.current.focus();
     });
-  }, []);
+  }, [setEditDirty]);
 
   if (loadError) {
     return (
@@ -303,6 +313,12 @@ export default function MembersDirectory({
   }
 
   const editTitleId = 'edit-profile-title';
+  /** Leaving the editor (Esc, close, Back) asks first when there are unsaved changes. */
+  const leaveEditor = (then: () => void) => {
+    if (editDirtyRef.current && open && !window.confirm(`Discard your changes to ${open.name}’s profile?`)) return;
+    setEditDirty(false);
+    then();
+  };
 
   return (
     <div className="space-y-6">
@@ -505,10 +521,20 @@ export default function MembersDirectory({
       )}
 
       {open && editing && canEdit && (
-        <SlideOver labelledBy={editTitleId} onClose={closePanel} wide closeLabel="Close editor">
+        <SlideOver
+          labelledBy={editTitleId}
+          onClose={() => leaveEditor(closePanel)}
+          closeOnBackdrop={!editDirty}
+          wide
+          closeLabel="Close editor"
+        >
           <div className="space-y-6">
             <div>
-              <button type="button" onClick={() => setEditing(false)} className={`${buttonClass.quiet} -ml-3`}>
+              <button
+                type="button"
+                onClick={() => leaveEditor(() => setEditing(false))}
+                className={`${buttonClass.quiet} -ml-3`}
+              >
                 <ArrowLeftIcon aria-hidden className="size-4" />
                 Back to profile
               </button>
@@ -525,6 +551,7 @@ export default function MembersDirectory({
               adminFields
               showPreview={false}
               onSaved={() => void load()}
+              onDirtyChange={setEditDirty}
             />
           </div>
         </SlideOver>

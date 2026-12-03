@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { XMarkIcon } from '@heroicons/react/20/solid';
 import { api } from '@/lib/api-client';
@@ -65,6 +65,13 @@ const withoutKey = (e: Errors, key: string): Errors => {
 };
 
 const blankRow = (r: Row) => !r.company.trim() && !r.role.trim() && !r.term.trim();
+
+/** A draft as comparable text: no local row keys, blank rows ignored. */
+const draftSignature = (d: Draft) =>
+  JSON.stringify({
+    ...d,
+    experiences: d.experiences.filter((r) => !blankRow(r)).map((r) => ({ ...r, key: undefined })),
+  });
 
 const tooLong = (v: string, max: number) => (v.trim().length > max ? `Shorten this to ${max} characters or fewer.` : '');
 
@@ -160,6 +167,7 @@ export default function ProfileForm({
   adminFields = false,
   showPreview = true,
   onSaved,
+  onDirtyChange,
 }: {
   initial: DirectoryPerson;
   gradYearLocked: boolean;
@@ -171,6 +179,8 @@ export default function ProfileForm({
   /** The live card preview beside the form. Off where the form sits in a narrow panel. */
   showPreview?: boolean;
   onSaved?: (person: DirectoryPerson) => void;
+  /** Called when the form gains or loses unsaved changes, so a host panel can guard closing. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [person, setPerson] = useState(initial);
   const [draft, setDraft] = useState(() => toDraft(initial));
@@ -204,6 +214,18 @@ export default function ProfileForm({
   useEffect(() => {
     if (serverError) alertRef.current?.focus();
   }, [serverError]);
+
+  // Unsaved changes: the draft differs from the last saved profile, or a club is typed but not added
+  const dirty = useMemo(
+    () => clubText.trim() !== '' || draftSignature(draft) !== draftSignature(toDraft(person)),
+    [draft, person, clubText]
+  );
+  const reportDirty = useRef(onDirtyChange);
+  reportDirty.current = onDirtyChange;
+  // Layout effect, so a host reading the flag in a key handler right after typing sees it
+  useLayoutEffect(() => {
+    reportDirty.current?.(dirty);
+  }, [dirty]);
 
   useEffect(() => {
     if (!focusAfterAdd.current) return;

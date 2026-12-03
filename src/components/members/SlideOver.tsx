@@ -10,6 +10,7 @@ export default function SlideOver({
   onClose,
   wide = false,
   closeLabel = 'Close',
+  closeOnBackdrop = true,
   children,
 }: {
   /** Id of the heading that names the panel */
@@ -18,6 +19,8 @@ export default function SlideOver({
   /** Room for a form rather than a profile */
   wide?: boolean;
   closeLabel?: string;
+  /** Off while there are unsaved changes, so a stray click outside can't discard them */
+  closeOnBackdrop?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -27,7 +30,7 @@ export default function SlideOver({
     <div
       className="fixed inset-0 z-[80] flex justify-end bg-ink/40"
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (closeOnBackdrop && e.target === e.currentTarget) onClose();
       }}
     >
       <div
