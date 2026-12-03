@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { getCurrentUser } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 import { can, type Permission } from '@/lib/roles';
+import HubBlocks from '@/components/hub/HubBlocks';
+import { listBlocks } from '@/lib/hub-tabs-db';
+import type { HubBlock } from '@/lib/hub-tabs';
 import { Badge, DatabaseNotice, PageHeader, Panel, buttonClass, statusTone } from '@/components/hub/ui';
 
 type Overview = {
@@ -59,6 +62,13 @@ export default async function HubOverview() {
     console.error('Hub overview failed to load:', error);
   }
 
+  let posts: HubBlock[] = [];
+  try {
+    posts = await listBlocks(null);
+  } catch (error) {
+    console.error('Overview posts failed to load:', error);
+  }
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -66,7 +76,16 @@ export default async function HubOverview() {
         description={`Signed in as ${user.email}.${
           user.roleNames.length ? ` Your roles: ${user.roleNames.join(', ')}.` : ''
         }`}
+        action={
+          can(user.permissions, 'hub.tabs.edit') ? (
+            <Link href="/hub/admin/tabs" className={buttonClass.secondary}>
+              Post on Overview
+            </Link>
+          ) : undefined
+        }
       />
+
+      {posts.length > 0 && <HubBlocks blocks={posts} />}
 
       {!overview ? (
         <DatabaseNotice />

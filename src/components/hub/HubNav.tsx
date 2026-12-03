@@ -6,11 +6,13 @@ import { can, type Permission } from '@/lib/roles';
 type Item = { href: string; label: string };
 
 export default function HubNav({
+  tabs,
   roleNames,
   permissions,
   name,
   email,
 }: {
+  tabs: { id: string; title: string }[];
   roleNames: string[];
   permissions: Permission[];
   name: string;
@@ -21,6 +23,7 @@ export default function HubNav({
   const memberItems: Item[] = [
     { href: '/hub', label: 'Overview' },
     ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
+    ...tabs.map((tab) => ({ href: `/hub/tabs/${tab.id}`, label: tab.title })),
   ];
 
   const adminItems: Item[] = [
@@ -28,6 +31,7 @@ export default function HubNav({
     ...(can(permissions, 'roster.view') ? [{ href: '/hub/admin/roster', label: 'Cohort roster' }] : []),
     ...(can(permissions, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
     ...(can(permissions, 'roles.manage') ? [{ href: '/hub/admin/roles', label: 'Roles' }] : []),
+    ...(can(permissions, 'hub.tabs.edit') ? [{ href: '/hub/admin/tabs', label: 'Hub tabs' }] : []),
   ];
 
   const link = (item: Item) => {
