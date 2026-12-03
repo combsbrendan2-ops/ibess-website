@@ -130,11 +130,11 @@ export default function HeadshotCropper({
   const scale = size ? cropScale(size, VIEW, crop.zoom) : 1;
 
   return (
-    <Dialog label="Crop your photo" onClose={() => !busy && onCancel()} width="max-w-sm">
+    <Dialog label="Crop the photo" onClose={() => !busy && onCancel()} width="max-w-sm">
       <div className="p-5 sm:p-6">
-        <h2 className="text-lg font-semibold text-ink">Crop your photo</h2>
+        <h2 className="text-lg font-semibold text-ink">Crop the photo</h2>
         <p id="crop-hint" className="mt-1 text-sm text-slate">
-          Drag the photo or use the arrow keys to center your face in the circle.
+          Drag the photo or use the arrow keys to center the face in the circle.
         </p>
 
         <div

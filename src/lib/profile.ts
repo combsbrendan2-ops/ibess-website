@@ -173,7 +173,8 @@ export function redactForViewer(people: DirectoryPerson[], canSeeAdmin: boolean)
       experiences: p.experiences,
       email: p.show_email ? p.email : '',
       linkedin_url: p.show_linkedin ? p.linkedin_url : '',
-      name: p.name,
+      // The display name falls back to the email when no name is known; don't leak a hidden email that way
+      name: !p.show_email && p.name.trim().toLowerCase() === p.email.toLowerCase() ? 'Member' : p.name,
       photo_url: p.photo_url,
       has_uploaded_photo: p.has_uploaded_photo,
       grad_year: p.grad_year,

@@ -90,7 +90,7 @@ function fieldError(key: string, d: Draft): string {
   if (!m || !row || blankRow(row)) return '';
   const value = row[m[2] as 'company' | 'role' | 'term'];
   if (m[2] === 'company') return value.trim() ? tooLong(value, 80) : 'Add the company.';
-  if (m[2] === 'role') return value.trim() ? tooLong(value, 80) : 'Add your role.';
+  if (m[2] === 'role') return value.trim() ? tooLong(value, 80) : 'Add the role.';
   return tooLong(value, 40);
 }
 
@@ -407,7 +407,7 @@ export default function ProfileForm({
       toast.success('Profile saved');
       onSaved?.(res.person);
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Your profile wasn’t saved. Try again.');
+      setServerError(err instanceof Error ? err.message : adminFields ? 'The profile wasn’t saved. Try again.' : 'Your profile wasn’t saved. Try again.');
     } finally {
       setSaving(false);
     }
@@ -550,7 +550,7 @@ export default function ProfileForm({
           )}
         </Section>
 
-        <Section title="Field interests" description="Where you’d like to work. Choose all that apply.">
+        <Section title="Field interests" description={adminFields ? 'Where they’d like to work. Choose all that apply.' : 'Where you’d like to work. Choose all that apply.'}>
           <fieldset>
             <legend className="sr-only">Field interests</legend>
             <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
@@ -584,7 +584,7 @@ export default function ProfileForm({
           )}
         </Section>
 
-        <Section title="Clubs" description="Other clubs and teams you’re part of.">
+        <Section title="Clubs" description={adminFields ? 'Other clubs and teams they’re part of.' : 'Other clubs and teams you’re part of.'}>
           <label htmlFor={fieldId('clubs')} className={labelClass}>
             Add a club
           </label>
@@ -641,7 +641,11 @@ export default function ProfileForm({
           )}
         </Section>
 
-        <Section title="Experience" description="Internships and jobs. Mark the one you’re in now as current.">
+        <Section title="Experience" description={
+            adminFields
+              ? 'Internships and jobs. Mark the one they’re in now as current.'
+              : 'Internships and jobs. Mark the one you’re in now as current.'
+          }>
           {draft.experiences.length === 0 && <p className="text-sm text-slate">No experience added yet.</p>}
           <ul className="space-y-4">
             {draft.experiences.map((r, i) => {

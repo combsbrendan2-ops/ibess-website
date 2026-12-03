@@ -18,6 +18,7 @@ export default function AdminMemberControls({
   person,
   permissions,
   roles,
+  currentEmail,
   onEdit,
   onChanged,
   onRemoved,
@@ -26,6 +27,8 @@ export default function AdminMemberControls({
   person: DirectoryPerson;
   permissions: Permission[];
   roles: RoleWithCount[];
+  /** The signed-in board member, so removing yourself reads that way */
+  currentEmail?: string;
   onEdit: () => void;
   onChanged: () => Promise<void>;
   onRemoved: () => Promise<void>;
@@ -109,6 +112,7 @@ export default function AdminMemberControls({
 
   const overrideValue = person.alumni_override ?? AUTOMATIC;
   const keepsRoles = heldRoles.length > 0;
+  const isSelf = !!currentEmail && person.email === currentEmail;
 
   return (
     <section aria-labelledby="board-tools-title" className="space-y-5 border-t border-rule pt-5">
@@ -266,10 +270,13 @@ export default function AdminMemberControls({
           ) : (
             <form onSubmit={remove} className="space-y-3 rounded-lg border border-alert/30 bg-alert-soft/40 p-4">
               <p className="text-sm text-graphite">
-                This removes {person.name} from the roster and deletes their profile and photo.{' '}
-                {keepsRoles
-                  ? 'They keep their other roles; take those away too if they should lose access.'
-                  : 'They won’t be able to sign in.'}
+                {isSelf
+                  ? 'Remove yourself from the roster? You keep access only through your other roles. This also deletes your profile and photo.'
+                  : `This removes ${person.name} from the roster and deletes their profile and photo. ${
+                      keepsRoles
+                        ? 'They keep their other roles, and they’ll be added back to the roster automatically the next time they sign in unless those roles are taken away.'
+                        : 'They won’t be able to sign in.'
+                    }`}
               </p>
               <div>
                 <label htmlFor="confirm-remove" className={labelClass}>

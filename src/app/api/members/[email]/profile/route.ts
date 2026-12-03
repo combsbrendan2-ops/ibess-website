@@ -41,15 +41,19 @@ export async function PUT(request: Request, { params }: { params: Promise<{ emai
     extra.alumni_override = alumni_override;
   }
 
-  const clean = cleanProfile(rest);
-  if ('error' in clean) return badRequest(clean.error);
-  if ('grad_year' in clean) extra.grad_year = clean.grad_year;
-
   try {
     const supabase = getSupabase();
-    const { data: row, error } = await supabase.from('roster').select('email').eq('email', email).maybeSingle();
+    const { data: row, error } = await supabase.from('roster').select('email, grad_year').eq('email', email).maybeSingle();
     if (error) throw error;
     if (!row) return NextResponse.json({ error: 'That person isn’t on the roster.' }, { status: 404 });
+
+    // The board form always sends the class year. An unchanged year is kept even if it's
+    // outside the window new years must fall in (e.g. long-graduated alumni).
+    if ('grad_year' in rest && rest.grad_year !== null && rest.grad_year === row.grad_year) delete rest.grad_year;
+
+    const clean = cleanProfile(rest);
+    if ('error' in clean) return badRequest(clean.error);
+    if ('grad_year' in clean) extra.grad_year = clean.grad_year;
 
     if (isStatusOnlyBody(rest)) await saveMemberStatus(email, extra);
     else await saveProfile(email, clean.profile, extra);

@@ -5,6 +5,7 @@ import { audit } from '@/lib/audit';
 import { listRoles } from '@/lib/access';
 import { ADMIN_ROLE, cleanTabTitle } from '@/lib/hub-tabs';
 import { loadEditorState } from '@/lib/hub-tabs-db';
+import { ALUMNI_ROLE_ID } from '@/lib/roles';
 
 /** Every tab, every block, and the roles to choose visibility from. */
 export async function GET() {
@@ -35,7 +36,8 @@ export async function POST(request: Request) {
     ]);
     if (lastRes.error) throw lastRes.error;
 
-    const visible = roles.filter((r) => r.id !== ADMIN_ROLE).map((r) => r.id);
+    // New tabs start visible to current roles; alumni see them only once the board opts in.
+    const visible = roles.filter((r) => r.id !== ADMIN_ROLE && r.id !== ALUMNI_ROLE_ID).map((r) => r.id);
     const { data: created, error } = await supabase
       .from('hub_tabs')
       .insert({

@@ -115,15 +115,29 @@ test('redactForViewer hides private data from non-admins', () => {
 
 test('redactForViewer keeps public data and drops unknown properties', () => {
   const visible = person({ email: 'v@x', linkedin_url: 'https://linkedin.com/in/v' });
-  const extra = { ...person({ email: 'e@x' }), secret: 'x' } as any;
+  const extra = { ...person({ email: 'e@x' }), secret: 'x' } as unknown as DirectoryPerson & { secret: string };
   const out = redactForViewer([visible, extra], false);
   assert.equal(out[0].email, 'v@x');
   assert.equal(out[0].linkedin_url, 'https://linkedin.com/in/v');
-  assert.equal((out[1] as any).secret, undefined);
+  assert.equal((out[1] as unknown as DirectoryPerson & { secret?: string }).secret, undefined);
   const uploaded = redactForViewer([person({ photo_url: 'https://cdn/a.jpg', has_uploaded_photo: true })], false);
   assert.equal(uploaded[0].has_uploaded_photo, true);
   const hidden = person({ hidden: true });
   assert.equal(redactForViewer([hidden], true).length, 1);
+});
+
+test('redactForViewer does not show a hidden email through the name fallback', () => {
+  const people = [
+    person({ email: 'n@x', name: 'n@x', show_email: false }),
+    person({ email: 's@x', name: 'S@X', show_email: true }),
+    person({ email: 'r@x', name: 'Real Name', show_email: false }),
+  ];
+  const out = redactForViewer(people, false);
+  assert.equal(out[0].name, 'Member');
+  assert.equal(out[0].email, '');
+  assert.equal(out[1].name, 'S@X');
+  assert.equal(out[2].name, 'Real Name');
+  assert.equal(redactForViewer(people, true)[0].name, 'n@x');
 });
 
 test('matchesQuery searches name, company, role, club, major', () => {

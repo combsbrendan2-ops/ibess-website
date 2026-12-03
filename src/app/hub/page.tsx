@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getCurrentUser } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 import { can, type Permission } from '@/lib/roles';
+import { isAlumni, type AlumniOverride } from '@/lib/alumni';
 import HubBlocks from '@/components/hub/HubBlocks';
 import { listBlocks } from '@/lib/hub-tabs-db';
 import type { HubBlock } from '@/lib/hub-tabs';
@@ -24,9 +25,13 @@ async function loadOverview(permissions: Permission[]): Promise<Overview> {
 
   let roster: Overview['roster'] = null;
   if (can(permissions, 'roster.view')) {
-    const { data: rows, error: rosterError } = await supabase.from('roster').select('email');
+    const { data: rows, error: rosterError } = await supabase.from('roster').select('email, grad_year, alumni_override');
     if (rosterError) throw rosterError;
-    const emails = (rows ?? []).map((r) => r.email);
+    // Current members only: alumni stay on the roster but aren't counted here
+    const now = new Date();
+    const emails = (rows ?? [])
+      .filter((r) => !isAlumni(r.grad_year ?? null, (r.alumni_override as AlumniOverride | null) ?? null, now))
+      .map((r) => r.email);
     let signedIn = 0;
     if (emails.length) {
       const { count, error: usersError } = await supabase
@@ -121,11 +126,15 @@ export default async function HubOverview() {
 
           {(overview.roster || overview.pendingApplications !== null) && (
             <Panel className="p-6">
-              <h2 className="text-lg font-semibold text-ink">Cohort roster</h2>
+              <h2 className="text-lg font-semibold text-ink">
+                <Link href="/hub/members" className="hover:underline">
+                  Members
+                </Link>
+              </h2>
               {overview.roster && (
                 <>
                   <p className="font-wide mt-2 text-4xl font-bold text-ink">{overview.roster.total}</p>
-                  <p className="text-sm text-slate">on the roster, {overview.roster.signedIn} signed in so far</p>
+                  <p className="text-sm text-slate">current members, {overview.roster.signedIn} signed in so far</p>
                 </>
               )}
               <div className="mt-5 flex flex-wrap gap-2">
@@ -141,8 +150,8 @@ export default async function HubOverview() {
                 {overview.roster && (
                   <Link href="/hub/members" className={buttonClass.secondary}>
                     {can(user.permissions, 'roster.edit') || can(user.permissions, 'roles.assign')
-                      ? 'Manage the roster'
-                      : 'See the roster'}
+                      ? 'Manage members'
+                      : 'See members'}
                   </Link>
                 )}
               </div>

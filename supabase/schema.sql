@@ -47,10 +47,13 @@ alter table roster add column if not exists alumni_override text
 
 -- One-time migration: turn grade level into a grad year, then clear it so
 -- re-runs don't touch rows again. The end year is the spring the current
--- school year finishes in (July onward counts toward the next spring).
+-- school year finishes in (June onward counts toward the next spring).
+-- Graduate maps to the most recent June 1 that has passed, so they count as
+-- alumni right away: this year from June onward, otherwise last year.
 update roster set grad_year = (
   case grade_level
     when 'Graduate' then extract(year from now())::int
+         - (case when extract(month from now()) >= 6 then 0 else 1 end)
     else extract(year from now())::int
          + (case when extract(month from now()) >= 6 then 1 else 0 end)
          + (case grade_level when 'Junior' then 1 when 'Sophomore' then 2 when 'Freshman' then 3 else 0 end)
@@ -87,6 +90,19 @@ create table if not exists member_experiences (
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+-- Added separately (and guarded) so databases created before it existed pick it up on re-run.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'member_experiences_kind_check'
+      and conrelid = 'member_experiences'::regclass
+  ) then
+    alter table member_experiences
+      add constraint member_experiences_kind_check check (kind in ('internship', 'job'));
+  end if;
+end $$;
 
 create index if not exists member_experiences_email_idx on member_experiences (email);
 create index if not exists member_experiences_company_idx on member_experiences (lower(company));

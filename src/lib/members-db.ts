@@ -355,21 +355,16 @@ export async function deletePhoto(email: string, supabase: SupabaseClient = getS
   await removeObject(supabase, previous);
 }
 
-/** Remove a person's headshot, profile and experiences (e.g. when they leave the roster). */
+/**
+ * Remove a person's profile, experiences and headshot (e.g. when they leave the roster).
+ * Rows go first so nothing is orphaned if storage fails; the photo object is removed best effort.
+ */
 export async function deleteMemberData(email: string): Promise<void> {
   const supabase = getSupabase();
-  const { data, error: findError } = await supabase
-    .from('member_profiles')
-    .select('photo_path')
-    .eq('email', email)
-    .maybeSingle();
-  if (findError) throw findError;
-  if (data?.photo_path) {
-    const { error } = await supabase.storage.from(BUCKET).remove([data.photo_path]);
-    if (error) throw error;
-  }
+  const photoPath = await currentPhotoPath(supabase, email);
   const { error: expError } = await supabase.from('member_experiences').delete().eq('email', email);
   if (expError) throw expError;
   const { error: profError } = await supabase.from('member_profiles').delete().eq('email', email);
   if (profError) throw profError;
+  if (photoPath) await removeObject(supabase, photoPath);
 }

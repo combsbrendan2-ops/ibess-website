@@ -184,7 +184,10 @@ export default function MembersDirectory({
     () => roles.filter((r) => !isRosterRole(r.id) && canAssignRole(permissions, r)),
     [roles, permissions]
   );
-  const notOnRoster = useMemo(() => others.filter((o) => !o.signedIn), [others]);
+  /** Every role holder off the roster, signed in or not, so the board can always see and manage them. */
+  const notOnRoster = others;
+  const offRosterRoles = useMemo(() => roles.filter((r) => !isRosterRole(r.id)), [roles]);
+  const [offRosterSaving, setOffRosterSaving] = useState<{ email: string; id: string; give: boolean } | null>(null);
 
   /** Give or take away roles. Asks first when admins would remove their own Admin role. */
   const changeRoles = useCallback(
@@ -273,6 +276,19 @@ export default function MembersDirectory({
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setAddingEmail(null);
+    }
+  }
+
+  async function toggleOffRosterRole(person: OffRosterPerson, role: RoleWithCount, give: boolean) {
+    setOffRosterSaving({ email: person.email, id: role.id, give });
+    const who = person.name || person.email;
+    try {
+      const done = await changeRoles([person.email], give ? [role.id] : [], give ? [] : [role.id]);
+      if (done) toast.success(give ? `${role.name} given to ${who}` : `${role.name} taken away from ${who}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setOffRosterSaving(null);
     }
   }
 
@@ -485,33 +501,73 @@ export default function MembersDirectory({
               Not on the roster
             </h2>
             <p className="text-sm text-slate">
-              These people hold a role but have never signed in. They join the roster when they first sign in.
+              These people hold a role but aren’t on the roster. Anyone here who still holds a role is added to the
+              roster the next time they sign in.
             </p>
           </div>
           <Panel>
             <ul className="divide-y divide-rule">
               {notOnRoster.map((p) => (
-                <li key={p.email} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-ink">{p.name || p.email}</p>
-                    {p.name && <p className="truncate text-slate">{p.email}</p>}
+                <li key={p.email} className="space-y-2 px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-ink">{p.name || p.email}</p>
+                      {p.name && <p className="truncate text-slate">{p.email}</p>}
+                    </div>
+                    {!p.signedIn && <Badge size="sm">Not signed in yet</Badge>}
+                    {!canAssign && (
+                      <div className="flex flex-wrap gap-1">
+                        {roleNames(p.roleIds).map((r) => (
+                          <Badge key={r.id} size="sm" tone={r.id === ADMIN_ROLE_ID ? 'cobalt' : 'neutral'}>
+                            {r.name}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => addToRoster(p)}
+                        disabled={addingEmail !== null}
+                        className={`${buttonClass.secondary} py-2`}
+                      >
+                        {addingEmail === p.email ? 'Adding…' : 'Add to roster'}
+                      </button>
+                    )}
                   </div>
-                  <div className="flex flex-wrap gap-1">
-                    {roleNames(p.roleIds).map((r) => (
-                      <Badge key={r.id} size="sm" tone={r.id === ADMIN_ROLE_ID ? 'cobalt' : 'neutral'}>
-                        {r.name}
-                      </Badge>
-                    ))}
-                  </div>
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => addToRoster(p)}
-                      disabled={addingEmail !== null}
-                      className={`${buttonClass.secondary} py-2`}
-                    >
-                      {addingEmail === p.email ? 'Adding…' : 'Add to roster'}
-                    </button>
+                  {canAssign && offRosterRoles.length > 0 && (
+                    <fieldset>
+                      <legend className="sr-only">Roles for {p.name || p.email}</legend>
+                      <ul className="flex flex-wrap gap-x-1 gap-y-0">
+                        {offRosterRoles.map((role) => {
+                          const allowed = canAssignRole(permissions, role);
+                          const saving = offRosterSaving?.email === p.email && offRosterSaving.id === role.id;
+                          const checked = saving ? offRosterSaving.give : p.roleIds.includes(role.id);
+                          return (
+                            <li key={role.id}>
+                              <label
+                                className={`flex min-h-11 items-center gap-2 rounded-md px-2 ${
+                                  allowed ? 'cursor-pointer text-graphite hover:bg-mist' : 'cursor-not-allowed text-slate'
+                                }`}
+                                title={allowed ? undefined : 'This role has permissions you don’t have.'}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={!allowed || offRosterSaving !== null}
+                                  onChange={(e) => toggleOffRosterRole(p, role, e.target.checked)}
+                                  className="size-4 shrink-0 accent-ink"
+                                />
+                                <span>
+                                  {role.name}
+                                  {saving && <span className="ml-1 text-slate">saving…</span>}
+                                </span>
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </fieldset>
                   )}
                 </li>
               ))}
@@ -564,6 +620,7 @@ export default function MembersDirectory({
               person={open}
               permissions={permissions}
               roles={roles}
+              currentEmail={currentEmail}
               onEdit={() => setEditing(true)}
               onChanged={load}
               onRemoved={async () => {
