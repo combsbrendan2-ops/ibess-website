@@ -68,7 +68,7 @@ export default function PrivacyPage() {
           needed to run the society. Admins can also see live vote totals while an election is open.
         </li>
         <li>
-          <strong>Service providers</strong> that host the site and store its data: Supabase (database), Railway
+          <strong>Service providers</strong> that host the site and store its data: Supabase (database), Vercel
           (hosting), and Google (sign-in). They process data only to run the service for us.
         </li>
       </ul>
