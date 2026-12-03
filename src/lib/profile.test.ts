@@ -8,6 +8,7 @@ import {
   missingRequired,
   onboardingGate,
   redactForViewer,
+  sniffImageType,
   standing,
 } from './profile';
 import type { DirectoryPerson } from './types';
@@ -179,4 +180,14 @@ test('isStatusOnlyBody is true for empty or grad_year-only remainders, false wit
   assert.equal(isStatusOnlyBody({ grad_year: 2028 }), true);
   assert.equal(isStatusOnlyBody({ majors: [] }), false);
   assert.equal(isStatusOnlyBody({ grad_year: 2028, show_email: false }), false);
+});
+
+test('sniffImageType reads JPEG, PNG and WebP signatures and rejects others', () => {
+  assert.equal(sniffImageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0])), 'image/jpeg');
+  assert.equal(sniffImageType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), 'image/png');
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]);
+  assert.equal(sniffImageType(webp), 'image/webp');
+  assert.equal(sniffImageType(new TextEncoder().encode('GIF89a......')), null);
+  assert.equal(sniffImageType(new TextEncoder().encode('<html><script>')), null);
+  assert.equal(sniffImageType(new Uint8Array([])), null);
 });

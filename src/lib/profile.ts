@@ -226,6 +226,19 @@ export function checkPhotoUpload(type: string, size: number): string | null {
   return null;
 }
 
+/**
+ * The image type from a file's first bytes (JPEG, PNG or WebP), or null.
+ * The browser's declared type can be wrong, and the bucket is public, so the
+ * server stores what the bytes actually are.
+ */
+export function sniffImageType(bytes: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  const at = (i: number, ...sig: number[]) => sig.every((b, k) => bytes[i + k] === b);
+  if (at(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'image/webp';
+  return null;
+}
+
 /** Freshman..Senior from grad year, or "Alumni '25". Year ends in spring; June onward counts toward the next spring. */
 export function standing(gradYear: number | null, alumni: boolean, now: Date = new Date()): string {
   if (alumni) return gradYear === null ? 'Alumni' : `Alumni '${String(gradYear % 100).padStart(2, '0')}`;

@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { isAlumni, type AlumniOverride } from './alumni';
 import type { DirectoryPerson, DirectorySettings, Experience, MemberProfile, RequiredField } from './types';
@@ -283,6 +285,73 @@ export async function saveSettings(s: DirectorySettings): Promise<void> {
     .from('directory_settings')
     .upsert({ id: 1, onboarding_mode: s.onboarding_mode, required_fields: s.required_fields }, { onConflict: 'id' });
   if (error) throw error;
+}
+
+const PHOTO_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+/** First 16 hex characters of the email's sha256: a stable folder name that doesn't expose the email. */
+export function emailHash(email: string): string {
+  return createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 16);
+}
+
+/** Bucket-relative key for a new headshot, e.g. `3f2a.../<uuid>.jpg`. */
+export function photoObjectKey(email: string, contentType: string, id: string = randomUUID()): string {
+  return `${emailHash(email)}/${id}.${PHOTO_EXT[contentType] ?? 'jpg'}`;
+}
+
+async function currentPhotoPath(supabase: SupabaseClient, email: string): Promise<string | null> {
+  const { data, error } = await supabase.from('member_profiles').select('photo_path').eq('email', email).maybeSingle();
+  if (error) throw error;
+  return (data?.photo_path as string | null | undefined) ?? null;
+}
+
+/** Best effort: a leftover object is harmless, so a failed removal is logged, not thrown. */
+async function removeObject(supabase: SupabaseClient, path: string): Promise<void> {
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) console.error(`Could not remove headshot ${path}:`, error);
+}
+
+/**
+ * Store a new headshot and return its public URL. Order matters so nothing is
+ * lost or orphaned: upload the new object, point the profile at it, and only then
+ * remove the previous object. If the profile update fails, the new object is removed.
+ */
+export async function savePhoto(
+  email: string,
+  bytes: Buffer,
+  contentType: string,
+  supabase: SupabaseClient = getSupabase(),
+): Promise<string> {
+  const previous = await currentPhotoPath(supabase, email);
+  const key = photoObjectKey(email, contentType);
+
+  const { error: uploadError } = await supabase.storage
+    .from(BUCKET)
+    .upload(key, bytes, { contentType, upsert: false, cacheControl: '31536000' });
+  if (uploadError) throw uploadError;
+
+  const { error: updateError } = await supabase
+    .from('member_profiles')
+    .upsert({ email, photo_path: key, updated_at: new Date().toISOString() }, { onConflict: 'email' });
+  if (updateError) {
+    await removeObject(supabase, key);
+    throw updateError;
+  }
+
+  if (previous && previous !== key) await removeObject(supabase, previous);
+  return supabase.storage.from(BUCKET).getPublicUrl(key).data.publicUrl;
+}
+
+/** Clear a person's headshot: the profile stops pointing at it, then the object is removed. */
+export async function deletePhoto(email: string, supabase: SupabaseClient = getSupabase()): Promise<void> {
+  const previous = await currentPhotoPath(supabase, email);
+  if (!previous) return;
+  const { error } = await supabase
+    .from('member_profiles')
+    .update({ photo_path: null, updated_at: new Date().toISOString() })
+    .eq('email', email);
+  if (error) throw error;
+  await removeObject(supabase, previous);
 }
 
 /** Remove a person's headshot, profile and experiences (e.g. when they leave the roster). */

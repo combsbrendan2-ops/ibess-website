@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assembleDirectory } from './members-db';
+import { assembleDirectory, deletePhoto, emailHash, photoObjectKey, savePhoto } from './members-db';
 
 const NOW = new Date('2026-12-03T00:00:00Z');
 const photoUrl = (path: string) => `https://cdn/${path}`;
@@ -109,4 +109,75 @@ test('profile fields default to empty and hidden to false', () => {
   assert.equal(p.show_email, true);
   assert.equal(p.hidden, false);
   assert.equal(p.alumni_override, null);
+});
+
+test('photo keys are bucket-relative: <sha256(email)[:16]>/<uuid>.<ext>', () => {
+  const key = photoObjectKey(' Jo@UMich.edu ', 'image/jpeg', 'abc');
+  assert.match(key, /^[0-9a-f]{16}\/abc\.jpg$/);
+  assert.equal(key.split('/')[0], emailHash('jo@umich.edu'));
+  assert.ok(!key.startsWith('headshots/'));
+  assert.match(photoObjectKey('jo@umich.edu', 'image/webp'), /^[0-9a-f]{16}\/[0-9a-f-]{36}\.webp$/);
+});
+
+/** A tiny stand-in for the Supabase client that records calls in order. */
+function fakeSupabase(opts: { photoPath: string | null; failUpsert?: boolean }) {
+  const calls: string[] = [];
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: async () => ({ data: opts.photoPath ? { photo_path: opts.photoPath } : null, error: null }),
+  };
+  const client = {
+    from: (table: string) => ({
+      ...query,
+      upsert: async (row: { photo_path: string }) => {
+        calls.push(`upsert ${table} ${row.photo_path}`);
+        return { error: opts.failUpsert ? new Error('db down') : null };
+      },
+      update: (row: { photo_path: string | null }) => ({
+        eq: async () => {
+          calls.push(`update ${table} ${row.photo_path}`);
+          return { error: null };
+        },
+      }),
+    }),
+    storage: {
+      from: () => ({
+        upload: async (key: string) => {
+          calls.push(`upload ${key}`);
+          return { error: null };
+        },
+        remove: async (keys: string[]) => {
+          calls.push(`remove ${keys.join(',')}`);
+          return { error: null };
+        },
+        getPublicUrl: (key: string) => ({ data: { publicUrl: `https://cdn/${key}` } }),
+      }),
+    },
+  };
+  return { calls, client: client as unknown as Parameters<typeof savePhoto>[3] };
+}
+
+test('savePhoto uploads, points the profile at it, then removes the old object', async () => {
+  const { calls, client } = fakeSupabase({ photoPath: 'old/1.jpg' });
+  const url = await savePhoto('jo@umich.edu', Buffer.from([1]), 'image/jpeg', client);
+  const key = calls[0].replace('upload ', '');
+  assert.deepEqual(calls, [`upload ${key}`, `upsert member_profiles ${key}`, 'remove old/1.jpg']);
+  assert.equal(url, `https://cdn/${key}`);
+});
+
+test('savePhoto keeps the old photo and drops the new object when the profile update fails', async () => {
+  const { calls, client } = fakeSupabase({ photoPath: 'old/1.jpg', failUpsert: true });
+  await assert.rejects(savePhoto('jo@umich.edu', Buffer.from([1]), 'image/jpeg', client));
+  const key = calls[0].replace('upload ', '');
+  assert.deepEqual(calls, [`upload ${key}`, `upsert member_profiles ${key}`, `remove ${key}`]);
+});
+
+test('deletePhoto clears the path before removing the object, and does nothing without one', async () => {
+  const a = fakeSupabase({ photoPath: 'old/1.jpg' });
+  await deletePhoto('jo@umich.edu', a.client);
+  assert.deepEqual(a.calls, ['update member_profiles null', 'remove old/1.jpg']);
+  const b = fakeSupabase({ photoPath: null });
+  await deletePhoto('jo@umich.edu', b.client);
+  assert.deepEqual(b.calls, []);
 });
