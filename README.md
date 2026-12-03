@@ -9,11 +9,13 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 - **Member hub** (`src/app/hub`):
   - Overview
   - Board elections: run for a position and vote
+  - Custom tabs (`/hub/tabs/[id]`): announcements and links the board posts, shown to the roles chosen for each tab
 - **Board tools** (`src/app/hub/admin`):
   - Applications: approve or deny requests to join
   - Cohort roster: add people (paste one per line), remove them, and give or take away roles (one person or many at once)
   - Run elections: create elections and positions, approve candidates, open and close voting, delete elections (published ones need their title typed to confirm)
-  - Roles: create, rename and delete roles, and choose each role's permissions
+  - Roles: create, rename and delete roles, and choose each role's permissions and which hub tabs it sees
+  - Hub tabs: create, rename, reorder and delete tabs; post, edit, reorder and delete announcements and links on them and on Overview; choose which roles see each tab
 
 ## Roles and permissions
 
@@ -30,6 +32,7 @@ Permissions are fixed in code (`src/lib/roles.ts`) because each one matches chec
 | See live results | Vote counts before an election closes |
 | Assign roles | Give or take away roles from the roster |
 | Manage roles | Create, rename, delete and edit roles |
+| Edit hub tabs | Create and edit hub tabs and their posts, and choose which roles see each tab |
 
 Built-in roles:
 
@@ -39,6 +42,8 @@ Built-in roles:
 The setup also creates **Executive board** (edit the roster and review applications). It can be edited or deleted like any custom role.
 
 Nobody can give more access than they have: assigning a role, or adding or removing a permission on a role, needs every permission involved. Access is re-checked on every request, so changes apply on each person's next page load.
+
+Hub tab visibility is a list of roles on each tab. A new tab starts visible to every existing role; a role created later sees no custom tabs until it's ticked for them (on the Roles page or in the tab editor). Admins see every tab. A tab with no roles ticked is visible to admins only. Opening a hidden tab's address shows "not found". Announcement text is plain: blank lines separate paragraphs and web addresses become links.
 
 Ballots are private: the API only ever returns totals and the viewer's own vote. Members see totals after an election closes; roles with “See live results” see them live.
 

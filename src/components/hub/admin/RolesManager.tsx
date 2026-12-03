@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api-client';
 import {
@@ -16,10 +17,15 @@ import {
 } from '@/lib/roles';
 import { Badge, Notice, Panel, buttonClass, inputClass, labelClass } from '../ui';
 
-type Draft = { name: string; description: string; permissions: Permission[] };
+type Draft = { name: string; description: string; permissions: Permission[]; tabIds: string[] };
+type TabRef = { id: string; title: string; visible_role_ids: string[] };
 
 const NEW = '__new__';
-const EMPTY: Draft = { name: '', description: '', permissions: ['hub.access'] };
+const EMPTY: Draft = { name: '', description: '', permissions: ['hub.access'], tabIds: [] };
+
+const tabIdsFor = (tabs: TabRef[], roleId: string) =>
+  tabs.filter((t) => t.visible_role_ids.includes(roleId)).map((t) => t.id);
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 function holdersLabel(role: RoleWithCount) {
   if (role.id === MEMBER_ROLE_ID) return `Everyone on the roster (${role.holders})`;
@@ -45,6 +51,8 @@ function togglePermission(current: Permission[], permission: Permission): Permis
 
 export default function RolesManager({ permissions: mine }: { permissions: Permission[] }) {
   const [roles, setRoles] = useState<RoleWithCount[] | null>(null);
+  const [tabs, setTabs] = useState<TabRef[]>([]);
+  const canEditTabs = mine.includes('hub.tabs.edit');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
@@ -53,8 +61,9 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ roles: RoleWithCount[] }>('/api/admin/roles');
+      const data = await api<{ roles: RoleWithCount[]; tabs: TabRef[] }>('/api/admin/roles');
       setRoles(data.roles);
+      setTabs(data.tabs ?? []);
       setSelectedId((id) => id ?? data.roles[0]?.id ?? null);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
@@ -73,7 +82,12 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
     setError(null);
     if (isNew) setDraft(EMPTY);
     else if (selected) {
-      setDraft({ name: selected.name, description: selected.description, permissions: rolePermissions(selected) });
+      setDraft({
+        name: selected.name,
+        description: selected.description,
+        permissions: rolePermissions(selected),
+        tabIds: tabIdsFor(tabs, selected.id),
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, selected?.id]);
@@ -85,9 +99,10 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
     return (
       draft.name.trim() !== selected.name ||
       draft.description.trim() !== selected.description ||
-      draft.permissions.join() !== rolePermissions(selected).join()
+      draft.permissions.join() !== rolePermissions(selected).join() ||
+      (selected.id !== ADMIN_ROLE_ID && !sameIds(draft.tabIds, tabIdsFor(tabs, selected.id)))
     );
-  }, [draft, selected, isNew]);
+  }, [draft, selected, isNew, tabs]);
 
   function pick(id: string) {
     if (id === selectedId) return;
@@ -102,23 +117,31 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
     try {
       const body: Record<string, unknown> = { name: draft.name, description: draft.description };
       if (!isAdminRole) body.permissions = draft.permissions;
+      if (!isAdminRole && canEditTabs) body.tabIds = draft.tabIds;
       if (isNew) {
-        const data = await api<{ roles: RoleWithCount[]; id: string }>('/api/admin/roles', {
+        const data = await api<{ roles: RoleWithCount[]; tabs: TabRef[]; id: string }>('/api/admin/roles', {
           method: 'POST',
           body: JSON.stringify(body),
         });
         setRoles(data.roles);
+        setTabs(data.tabs ?? []);
         setSelectedId(data.id);
         toast.success(`${draft.name.trim()} created. Give it to people from the roster.`);
       } else if (selected) {
-        const data = await api<{ roles: RoleWithCount[] }>(`/api/admin/roles/${selected.id}`, {
+        const data = await api<{ roles: RoleWithCount[]; tabs: TabRef[] }>(`/api/admin/roles/${selected.id}`, {
           method: 'PATCH',
           body: JSON.stringify(body),
         });
         setRoles(data.roles);
+        setTabs(data.tabs ?? []);
         const updated = data.roles.find((r) => r.id === selected.id);
         if (updated) {
-          setDraft({ name: updated.name, description: updated.description, permissions: rolePermissions(updated) });
+          setDraft({
+            name: updated.name,
+            description: updated.description,
+            permissions: rolePermissions(updated),
+            tabIds: tabIdsFor(data.tabs ?? [], updated.id),
+          });
         }
         toast.success(`${draft.name.trim()} saved`);
       }
@@ -138,8 +161,11 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
     if (!window.confirm(`Delete the ${selected.name} role?${who} This can’t be undone.`)) return;
     setSaving(true);
     try {
-      const data = await api<{ roles: RoleWithCount[] }>(`/api/admin/roles/${selected.id}`, { method: 'DELETE' });
+      const data = await api<{ roles: RoleWithCount[]; tabs: TabRef[] }>(`/api/admin/roles/${selected.id}`, {
+        method: 'DELETE',
+      });
       setRoles(data.roles);
+      setTabs(data.tabs ?? []);
       setSelectedId(data.roles[0]?.id ?? null);
       toast.success(`${selected.name} deleted`);
     } catch (err) {
@@ -265,6 +291,59 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
                   </ul>
                 </div>
               ))}
+            </fieldset>
+
+            <fieldset>
+              <legend className={labelClass}>Hub tabs</legend>
+              {isAdminRole ? (
+                <p className="mt-1 text-sm text-slate">Admins see every hub tab.</p>
+              ) : tabs.length === 0 ? (
+                <p className="mt-1 text-sm text-slate">
+                  No custom tabs yet.{' '}
+                  {canEditTabs && (
+                    <Link href="/hub/admin/tabs" className="text-cobalt underline underline-offset-2">
+                      Create one on the Hub tabs page.
+                    </Link>
+                  )}
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-slate">
+                    {canEditTabs
+                      ? 'Tabs this role can see in the hub menu. Overview is always visible.'
+                      : 'Changing these needs the “Edit hub tabs” permission.'}
+                  </p>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {tabs.map((tab) => {
+                      const on = draft.tabIds.includes(tab.id);
+                      const locked = !canEditTabs || saving;
+                      return (
+                        <li key={tab.id}>
+                          <label
+                            className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+                              on ? 'border-ink text-ink' : 'border-rule text-slate'
+                            } ${locked ? 'cursor-not-allowed' : 'cursor-pointer hover:border-graphite'}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={on}
+                              disabled={locked}
+                              onChange={() =>
+                                setDraft({
+                                  ...draft,
+                                  tabIds: on ? draft.tabIds.filter((id) => id !== tab.id) : [...draft.tabIds, tab.id],
+                                })
+                              }
+                              className="size-4 accent-ink"
+                            />
+                            {tab.title}
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
             </fieldset>
 
             <p role="alert" className="text-sm text-alert empty:hidden">{error}</p>
