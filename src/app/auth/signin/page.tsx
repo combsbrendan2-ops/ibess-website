@@ -63,6 +63,7 @@ function SignInContent() {
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {[
                   ['MEMBER', 'Cohort member'],
+                  ['ALUMNI', 'Alumni'],
                   ['EXEC', 'Executive board'],
                   ['ADMIN', 'Admin'],
                   ['USER', 'Not on roster'],

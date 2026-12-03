@@ -38,6 +38,75 @@ create table if not exists roster (
 alter table roster add column if not exists grade_level text
   check (grade_level in ('Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate'));
 
+-- Graduation year replaces grade level. alumni_override lets a board member
+-- force someone to Alumni or Member regardless of the year.
+alter table roster add column if not exists grad_year smallint
+  check (grad_year between 2000 and 2100);
+alter table roster add column if not exists alumni_override text
+  check (alumni_override in ('alumni', 'member'));
+
+-- One-time migration: turn grade level into a grad year, then clear it so
+-- re-runs don't touch rows again. The end year is the spring the current
+-- school year finishes in (July onward counts toward the next spring).
+update roster set grad_year = (
+  case grade_level
+    when 'Graduate' then extract(year from now())::int
+    else extract(year from now())::int
+         + (case when extract(month from now()) >= 6 then 1 else 0 end)
+         + (case grade_level when 'Junior' then 1 when 'Sophomore' then 2 when 'Freshman' then 3 else 0 end)
+  end
+)::smallint
+where grade_level is not null and grad_year is null;
+update roster set grade_level = null where grade_level is not null and grad_year is not null;
+
+-- Member profiles for the directory.
+create table if not exists member_profiles (
+  email           text primary key,
+  photo_path      text,
+  majors          text[] not null default '{}',
+  major_other     text,
+  clubs           text[] not null default '{}',
+  field_interests text[] not null default '{}',
+  field_other     text,
+  linkedin_url    text,
+  show_email      boolean not null default true,
+  show_linkedin   boolean not null default true,
+  hidden          boolean not null default false,
+  completed_at    timestamptz,
+  updated_at      timestamptz not null default now()
+);
+
+create table if not exists member_experiences (
+  id         uuid primary key default gen_random_uuid(),
+  email      text not null,
+  kind       text not null,
+  company    text not null,
+  role       text not null default '',
+  term       text not null default '',
+  is_current boolean not null default false,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists member_experiences_email_idx on member_experiences (email);
+create index if not exists member_experiences_company_idx on member_experiences (lower(company));
+
+create table if not exists directory_settings (
+  id              integer primary key check (id = 1),
+  onboarding_mode text not null default 'nudge' check (onboarding_mode in ('nudge', 'required', 'optional')),
+  required_fields text[] not null default array['photo', 'majors', 'grad_year']
+);
+
+insert into directory_settings (id) values (1) on conflict do nothing;
+
+alter table member_profiles    enable row level security;
+alter table member_experiences enable row level security;
+alter table directory_settings enable row level security;
+
+-- Public bucket for member headshots.
+insert into storage.buckets (id, name, public) values ('headshots', 'headshots', true)
+  on conflict (id) do nothing;
+
 -- ---------------------------------------------------------------------------
 -- Roles and who holds them
 --
@@ -81,6 +150,12 @@ insert into roles (id, name, description, permissions, is_system, sort_order) va
      array['hub.access', 'elections.participate', 'roster.view', 'roster.edit', 'applications.review',
            'elections.manage', 'elections.results', 'roles.assign', 'roles.manage',
            'calendar.edit', 'calendar.manage', 'hub.tabs.edit'], true, 1000)
+on conflict (id) do nothing;
+
+-- Alumni: roster members past their graduation date hold this instead of Member.
+insert into roles (id, name, description, permissions, is_system, sort_order) values
+  ('alumni', 'Alumni', 'Graduated cohort members. See the directory and edit their own profile.',
+     array['hub.access'], true, 5)
 on conflict (id) do nothing;
 
 -- Admin always has every permission in the app; keep the stored list in step.

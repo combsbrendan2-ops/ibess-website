@@ -4,6 +4,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import { getSupabase } from './supabase';
 import { DEV_ACCESS, can } from './roles';
 import { loadAccess } from './access';
+import { audit } from './audit';
 
 // Dev Fast-Login is strictly restricted to local development.
 // It can NEVER be enabled in production (checked again in each callback).
@@ -74,6 +75,16 @@ export const authOptions: NextAuthOptions = {
         }
 
         const supabase = getSupabase();
+        if (!access.onRoster) {
+          const { error } = await supabase
+            .from('roster')
+            .upsert(
+              { email, name: user.name ?? '', added_by: 'auto' },
+              { onConflict: 'email', ignoreDuplicates: true }
+            );
+          if (error) throw error;
+          await audit(email, 'roster.auto_add', 'roster', email);
+        }
         if (!access.userExists) {
           const { error } = await supabase.from('users').insert({
             email,

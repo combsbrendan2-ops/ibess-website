@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { isAdminEmail } from './admin';
+import { heldRoleIds, isAlumni, type AlumniOverride } from './alumni';
 import {
   ADMIN_ROLE_ID,
+  ALUMNI_ROLE_ID,
   MEMBER_ROLE_ID,
   accessFromRoles,
   normalizePermissions,
@@ -35,21 +37,33 @@ export async function listRoles(supabase: SupabaseClient = getSupabase()): Promi
   return (data ?? []).map(toRole);
 }
 
-/** Every role with the number of people holding it (Member counts the roster). */
+/** Every role with the number of people holding it (Member and Alumni split the roster). */
 export async function listRolesWithCounts(supabase: SupabaseClient = getSupabase()): Promise<RoleWithCount[]> {
   const [roles, assignmentsRes, rosterRes] = await Promise.all([
     listRoles(supabase),
     supabase.from('role_assignments').select('role_id'),
-    supabase.from('roster').select('email', { count: 'exact', head: true }),
+    supabase.from('roster').select('grad_year, alumni_override'),
   ]);
   if (assignmentsRes.error) throw assignmentsRes.error;
   if (rosterRes.error) throw rosterRes.error;
+
+  const now = new Date();
+  let alumniCount = 0;
+  for (const r of rosterRes.data ?? []) {
+    if (isAlumni(r.grad_year ?? null, (r.alumni_override as AlumniOverride | null) ?? null, now)) alumniCount++;
+  }
+  const memberCount = (rosterRes.data ?? []).length - alumniCount;
 
   const counts = new Map<string, number>();
   for (const a of assignmentsRes.data ?? []) counts.set(a.role_id, (counts.get(a.role_id) ?? 0) + 1);
   return roles.map((role) => ({
     ...role,
-    holders: role.id === MEMBER_ROLE_ID ? rosterRes.count ?? 0 : counts.get(role.id) ?? 0,
+    holders:
+      role.id === MEMBER_ROLE_ID
+        ? memberCount
+        : role.id === ALUMNI_ROLE_ID
+          ? alumniCount
+          : counts.get(role.id) ?? 0,
   }));
 }
 
@@ -75,11 +89,11 @@ export async function loadAssignments(
  * request: Member if they're on the roster, plus their assigned roles, plus
  * Admin if their email is in ADMIN_EMAILS.
  */
-export async function loadAccess(rawEmail: string): Promise<Access & { onRoster: boolean; userExists: boolean }> {
+export async function loadAccess(rawEmail: string): Promise<Access & { onRoster: boolean; userExists: boolean; alumni: boolean }> {
   const email = rawEmail.toLowerCase();
   const supabase = getSupabase();
   const [rosterRes, userRes, assignmentsRes, roles] = await Promise.all([
-    supabase.from('roster').select('email').eq('email', email).maybeSingle(),
+    supabase.from('roster').select('email, grad_year, alumni_override').eq('email', email).maybeSingle(),
     supabase.from('users').select('id').eq('email', email).maybeSingle(),
     supabase.from('role_assignments').select('role_id').eq('email', email),
     listRoles(supabase),
@@ -89,14 +103,21 @@ export async function loadAccess(rawEmail: string): Promise<Access & { onRoster:
   if (assignmentsRes.error) throw assignmentsRes.error;
 
   const onRoster = !!rosterRes.data;
-  const held = new Set((assignmentsRes.data ?? []).map((a) => a.role_id));
-  if (onRoster) held.add(MEMBER_ROLE_ID);
-  if (isAdminEmail(email)) held.add(ADMIN_ROLE_ID);
+  const alumni =
+    onRoster &&
+    isAlumni(rosterRes.data?.grad_year ?? null, (rosterRes.data?.alumni_override as AlumniOverride | null) ?? null);
+  const held = heldRoleIds({
+    onRoster,
+    alumni,
+    assigned: (assignmentsRes.data ?? []).map((a) => a.role_id),
+    isAdminEmail: isAdminEmail(email),
+  });
 
   return {
     ...accessFromRoles(roles.filter((r) => held.has(r.id))),
     onRoster,
     userExists: !!userRes.data,
+    alumni,
   };
 }
 
