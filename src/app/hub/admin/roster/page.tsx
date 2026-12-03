@@ -11,12 +11,12 @@ export default async function RosterPage() {
     <div className="space-y-8">
       <PageHeader
         title="Cohort roster"
-        description="Only emails on this list can sign in. Everyone on it gets full member access. Removing someone takes effect on their next page load."
+        description="Only emails on this list can sign in, and everyone on it is a cohort member. Give people more roles here. Changes apply on their next page load."
       />
-      {can(user.roles, 'roster.manage') ? (
-        <RosterManager currentEmail={user.email} />
+      {can(user.permissions, 'roster.view') ? (
+        <RosterManager currentEmail={user.email} permissions={user.permissions} />
       ) : (
-        <NoAccess what="Managing the roster is limited to the executive board and admins." />
+        <NoAccess what="Seeing the roster needs the “See the roster” permission." />
       )}
     </div>
   );

@@ -1,31 +1,34 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { can, isMember, ROLE_INFO } from '@/lib/roles';
-import type { UserRole } from '@/types/next-auth';
+import { can, type Permission } from '@/lib/roles';
 
 type Item = { href: string; label: string };
 
-export default function HubNav({ roles, name, email }: { roles: UserRole[]; name: string; email: string }) {
+export default function HubNav({
+  roleNames,
+  permissions,
+  name,
+  email,
+}: {
+  roleNames: string[];
+  permissions: Permission[];
+  name: string;
+  email: string;
+}) {
   const pathname = usePathname();
 
   const memberItems: Item[] = [
     { href: '/hub', label: 'Overview' },
-    ...(isMember(roles) ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
+    ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
   ];
 
   const adminItems: Item[] = [
-    ...(can(roles, 'roster.manage')
-      ? [
-          { href: '/hub/admin/applications', label: 'Applications' },
-          { href: '/hub/admin/roster', label: 'Cohort roster' },
-        ]
-      : []),
-    ...(can(roles, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
-    ...(can(roles, 'permissions.manage') ? [{ href: '/hub/admin/permissions', label: 'Permissions' }] : []),
+    ...(can(permissions, 'applications.review') ? [{ href: '/hub/admin/applications', label: 'Applications' }] : []),
+    ...(can(permissions, 'roster.view') ? [{ href: '/hub/admin/roster', label: 'Cohort roster' }] : []),
+    ...(can(permissions, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
+    ...(can(permissions, 'roles.manage') ? [{ href: '/hub/admin/roles', label: 'Roles' }] : []),
   ];
-
-  const highestRole = (['ADMIN', 'EXEC', 'MEMBER', 'USER'] as UserRole[]).find((r) => roles.includes(r)) ?? 'USER';
 
   const link = (item: Item) => {
     const active = item.href === '/hub' ? pathname === '/hub' : pathname?.startsWith(item.href);
@@ -48,7 +51,7 @@ export default function HubNav({ roles, name, email }: { roles: UserRole[]; name
       <div className="hidden border-b border-rule pb-5 lg:block">
         <p className="truncate font-semibold text-ink">{name || email}</p>
         <p className="truncate text-sm text-slate">{email}</p>
-        <p className="mt-2 text-sm text-slate">{ROLE_INFO[highestRole].label}</p>
+        {roleNames.length > 0 && <p className="mt-2 text-sm text-slate">{roleNames.join(', ')}</p>}
       </div>
 
       <nav aria-label="Member hub" className="-mx-5 overflow-x-auto px-5 lg:mx-0 lg:overflow-visible lg:px-0">

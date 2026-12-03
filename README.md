@@ -5,26 +5,42 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 ## What's here
 
 - **Landing page** (`src/app/page.tsx`): a full-screen constellation of 60 points (one per cohort member) that the cursor pulls together, with a tagline, member login, and a contact email (`src/components/landing/Constellation.tsx`).
-- **Member login** (`src/app/auth/signin/page.tsx`): Google sign-in. Only emails on the cohort roster (plus `ADMIN_EMAILS` and anyone with a board role) can sign in.
+- **Member login** (`src/app/auth/signin/page.tsx`): Google sign-in. Only emails on the cohort roster can sign in, plus `ADMIN_EMAILS` and anyone holding a role that includes “Open the member hub”.
 - **Member hub** (`src/app/hub`):
   - Overview
   - Board elections: run for a position and vote
 - **Board tools** (`src/app/hub/admin`):
-  - Cohort roster: add people (paste one per line) or remove them
-  - Run elections: create elections and positions, approve candidates, open and close voting, see live totals
-  - Permissions: give or remove the Executive board and Admin roles
+  - Applications: approve or deny requests to join
+  - Cohort roster: add people (paste one per line), remove them, and give or take away roles (one person or many at once)
+  - Run elections: create elections and positions, approve candidates, open and close voting
+  - Roles: create, rename and delete roles, and choose each role's permissions
 
-## Roles
+## Roles and permissions
 
-| Role | Can do |
+Permissions are fixed in code (`src/lib/roles.ts`) because each one matches checks in the API routes. Roles are data (`roles` table): admins create them and choose their permissions on the Roles page. Who holds which role is in `role_assignments`, keyed by email, so roster people can get roles before they first sign in. A person can hold several roles; their access is everything their roles allow combined.
+
+| Permission | Covers |
 | --- | --- |
-| Member (`MEMBER`) | Everything in the hub: run for the board and vote |
-| Executive board (`EXEC`) | Everything a member can, plus edit the roster |
-| Admin (`ADMIN`) | Everything, including elections and permissions |
+| Open the member hub | Sign in and see the hub |
+| Run and vote in elections | Apply for a position and vote |
+| See the roster | Read the cohort list and everyone's roles |
+| Edit the roster | Add or remove emails |
+| Review applications | Approve or deny join requests |
+| Run elections | Create elections, approve candidates, open and close voting |
+| See live results | Vote counts before an election closes |
+| Assign roles | Give or take away roles from the roster |
+| Manage roles | Create, rename, delete and edit roles |
 
-Membership comes from the roster, not a stored role: removing someone from the roster takes their access away on their next request. The permission table lives in `src/lib/roles.ts` and is enforced in every API route. Nobody can remove the last admin.
+Built-in roles:
 
-Ballots are private: the API only ever returns totals and the viewer's own vote. Members see totals after an election closes; admins see them live.
+- **Cohort member**: everyone on the roster holds it automatically. Removing someone from the roster takes it away on their next request.
+- **Admin**: always has every permission and can't be deleted. Nobody can take Admin from the last admin. Emails in `ADMIN_EMAILS` are always admins.
+
+The setup also creates **Executive board** (edit the roster and review applications). It can be edited or deleted like any custom role.
+
+Nobody can give more access than they have: assigning a role, or adding or removing a permission on a role, needs every permission involved. Access is re-checked on every request, so changes apply on each person's next page load.
+
+Ballots are private: the API only ever returns totals and the viewer's own vote. Members see totals after an election closes; roles with “See live results” see them live.
 
 ## Setup
 

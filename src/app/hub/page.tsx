@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
-import { can, ROLE_INFO } from '@/lib/roles';
-import type { UserRole } from '@/types/next-auth';
+import { can, type Permission } from '@/lib/roles';
 import { Badge, DatabaseNotice, PageHeader, Panel, buttonClass, statusTone } from '@/components/hub/ui';
 
 type Overview = {
   openElections: { id: string; title: string; status: string }[];
-  roster: { total: number; signedIn: number; pendingApplications: number } | null;
+  roster: { total: number; signedIn: number } | null;
+  pendingApplications: number | null;
 };
 
-async function loadOverview(roles: string[]): Promise<Overview> {
+async function loadOverview(permissions: Permission[]): Promise<Overview> {
   const supabase = getSupabase();
   const { data: elections, error } = await supabase
     .from('elections')
@@ -19,7 +19,7 @@ async function loadOverview(roles: string[]): Promise<Overview> {
   if (error) throw error;
 
   let roster: Overview['roster'] = null;
-  if (can(roles, 'roster.manage')) {
+  if (can(permissions, 'roster.view')) {
     const { data: rows, error: rosterError } = await supabase.from('roster').select('email');
     if (rosterError) throw rosterError;
     const emails = (rows ?? []).map((r) => r.email);
@@ -32,25 +32,29 @@ async function loadOverview(roles: string[]): Promise<Overview> {
       if (usersError) throw usersError;
       signedIn = count ?? 0;
     }
+    roster = { total: emails.length, signedIn };
+  }
+
+  let pendingApplications: number | null = null;
+  if (can(permissions, 'applications.review')) {
     const { count: pending, error: pendingError } = await supabase
       .from('join_requests')
       .select('id', { count: 'exact', head: true })
       .eq('status', 'pending');
     if (pendingError) throw pendingError;
-    roster = { total: emails.length, signedIn, pendingApplications: pending ?? 0 };
+    pendingApplications = pending ?? 0;
   }
 
-  return { openElections: elections ?? [], roster };
+  return { openElections: elections ?? [], roster, pendingApplications };
 }
 
 export default async function HubOverview() {
   const user = (await getCurrentUser())!;
   const firstName = user.name.split(' ')[0] || 'there';
-  const role = (['ADMIN', 'EXEC', 'MEMBER'] as UserRole[]).find((r) => user.roles.includes(r)) ?? 'MEMBER';
 
   let overview: Overview | null = null;
   try {
-    overview = await loadOverview(user.roles);
+    overview = await loadOverview(user.permissions);
   } catch (error) {
     console.error('Hub overview failed to load:', error);
   }
@@ -59,7 +63,9 @@ export default async function HubOverview() {
     <div className="space-y-8">
       <PageHeader
         title={`Hi, ${firstName}`}
-        description={`Signed in as ${user.email}. Your access: ${ROLE_INFO[role].label.toLowerCase()}.`}
+        description={`Signed in as ${user.email}.${
+          user.roleNames.length ? ` Your roles: ${user.roleNames.join(', ')}.` : ''
+        }`}
       />
 
       {!overview ? (
@@ -84,28 +90,39 @@ export default async function HubOverview() {
                 ))}
               </ul>
             )}
-            <Link href="/hub/elections" className={`${buttonClass.primary} mt-6`}>
-              Go to board elections
-            </Link>
+            {can(user.permissions, 'elections.participate') && (
+              <Link href="/hub/elections" className={`${buttonClass.primary} mt-6`}>
+                Go to board elections
+              </Link>
+            )}
           </Panel>
 
-          {overview.roster && (
+          {(overview.roster || overview.pendingApplications !== null) && (
             <Panel className="p-6">
               <h2 className="text-lg font-semibold text-ink">Cohort roster</h2>
-              <p className="font-wide mt-2 text-4xl font-bold text-ink">{overview.roster.total}</p>
-              <p className="text-sm text-slate">
-                on the roster, {overview.roster.signedIn} signed in so far
-              </p>
+              {overview.roster && (
+                <>
+                  <p className="font-wide mt-2 text-4xl font-bold text-ink">{overview.roster.total}</p>
+                  <p className="text-sm text-slate">on the roster, {overview.roster.signedIn} signed in so far</p>
+                </>
+              )}
               <div className="mt-5 flex flex-wrap gap-2">
-                {overview.roster.pendingApplications > 0 && (
+                {!!overview.pendingApplications && (
                   <Link href="/hub/admin/applications" className={buttonClass.primary}>
-                    Review {overview.roster.pendingApplications} application
-                    {overview.roster.pendingApplications === 1 ? '' : 's'}
+                    Review {overview.pendingApplications} application
+                    {overview.pendingApplications === 1 ? '' : 's'}
                   </Link>
                 )}
-                <Link href="/hub/admin/roster" className={buttonClass.secondary}>
-                  Manage the roster
-                </Link>
+                {overview.pendingApplications === 0 && !overview.roster && (
+                  <p className="text-sm text-slate">No applications are waiting.</p>
+                )}
+                {overview.roster && (
+                  <Link href="/hub/admin/roster" className={buttonClass.secondary}>
+                    {can(user.permissions, 'roster.edit') || can(user.permissions, 'roles.assign')
+                      ? 'Manage the roster'
+                      : 'See the roster'}
+                  </Link>
+                )}
               </div>
             </Panel>
           )}

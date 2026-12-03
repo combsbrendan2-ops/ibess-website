@@ -1,109 +1,176 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { UserRole } from '@/types/next-auth';
-
 /**
- * USER   - signed in, but not on the cohort roster (no hub access)
- * MEMBER - on the cohort roster. Never stored: derived from the roster table.
- * EXEC   - executive board (stored on the user)
- * ADMIN  - full access (stored on the user)
+ * Permissions are fixed in code, because each one matches checks in the app.
+ * Roles are data: admins create them and choose their permissions in the hub
+ * (Roles page). Who holds which role lives in the role_assignments table.
+ *
+ * Two roles are built in:
+ *  - member: everyone on the cohort roster holds it automatically.
+ *  - admin:  always has every permission and can't be deleted.
  */
-export const USER_ROLES: UserRole[] = ['USER', 'MEMBER', 'EXEC', 'ADMIN'];
-
-/** Roles an admin can grant by hand. MEMBER comes from the roster instead. */
-export const ASSIGNABLE_ROLES: UserRole[] = ['EXEC', 'ADMIN'];
-
-export const ROLE_INFO: Record<UserRole, { label: string; description: string }> = {
-  USER: {
-    label: 'Not on roster',
-    description: 'Signed in, but not on the cohort roster. Can’t open the hub.',
-  },
-  MEMBER: {
-    label: 'Cohort member',
-    description: 'On the cohort roster. Full member access.',
-  },
-  EXEC: {
-    label: 'Executive board',
-    description: 'Board member. Can also manage the cohort roster.',
-  },
-  ADMIN: {
-    label: 'Admin',
-    description: 'Full access, including permissions and elections.',
-  },
-};
 
 export type Permission =
   | 'hub.access'
   | 'elections.participate'
-  | 'roster.manage'
+  | 'roster.view'
+  | 'roster.edit'
+  | 'applications.review'
   | 'elections.manage'
-  | 'permissions.manage';
+  | 'elections.results'
+  | 'roles.assign'
+  | 'roles.manage';
 
-export const PERMISSIONS: Record<Permission, { label: string; description: string; roles: UserRole[] }> = {
+export type PermissionInfo = {
+  label: string;
+  description: string;
+  group: 'Membership' | 'Roster' | 'Elections' | 'Roles';
+  /** Permissions that come with this one, so the pages it unlocks are reachable. */
+  implies: Permission[];
+};
+
+export const PERMISSIONS: Record<Permission, PermissionInfo> = {
   'hub.access': {
     label: 'Open the member hub',
-    description: 'Sign in and see everything members can see.',
-    roles: ['MEMBER', 'EXEC', 'ADMIN'],
+    description: 'Sign in and see the hub. People off the roster can sign in only with a role that has this.',
+    group: 'Membership',
+    implies: [],
   },
   'elections.participate': {
     label: 'Run and vote in elections',
     description: 'Apply for a board position and cast a ballot.',
-    roles: ['MEMBER', 'EXEC', 'ADMIN'],
+    group: 'Membership',
+    implies: ['hub.access'],
   },
-  'roster.manage': {
-    label: 'Manage the cohort roster',
+  'roster.view': {
+    label: 'See the roster',
+    description: 'See everyone on the cohort roster and their roles.',
+    group: 'Roster',
+    implies: ['hub.access'],
+  },
+  'roster.edit': {
+    label: 'Edit the roster',
     description: 'Add or remove the emails that can sign in.',
-    roles: ['EXEC', 'ADMIN'],
+    group: 'Roster',
+    implies: ['hub.access', 'roster.view'],
+  },
+  'applications.review': {
+    label: 'Review applications',
+    description: 'Approve or deny requests to join. Approving adds the person to the roster.',
+    group: 'Roster',
+    implies: ['hub.access'],
   },
   'elections.manage': {
     label: 'Run elections',
     description: 'Create elections, approve candidates, open and close voting.',
-    roles: ['ADMIN'],
+    group: 'Elections',
+    implies: ['hub.access'],
   },
-  'permissions.manage': {
-    label: 'Manage permissions',
-    description: 'Make people executive board members or admins.',
-    roles: ['ADMIN'],
+  'elections.results': {
+    label: 'See live results',
+    description: 'See vote counts while an election is still open. Everyone sees them once it closes.',
+    group: 'Elections',
+    implies: ['hub.access'],
+  },
+  'roles.assign': {
+    label: 'Assign roles',
+    description: 'Give people roles from the roster. Only roles whose permissions they already have.',
+    group: 'Roles',
+    implies: ['hub.access', 'roster.view'],
+  },
+  'roles.manage': {
+    label: 'Manage roles',
+    description: 'Create, rename and delete roles, and change what they can do (within their own permissions).',
+    group: 'Roles',
+    implies: ['hub.access'],
   },
 };
 
-export function can(roles: readonly string[] | null | undefined, permission: Permission): boolean {
-  if (!roles) return false;
-  return PERMISSIONS[permission].roles.some((role) => roles.includes(role));
+export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
+
+export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Roles'] as const;
+
+export const ADMIN_ROLE_ID = 'admin';
+export const MEMBER_ROLE_ID = 'member';
+
+export type Role = {
+  id: string;
+  name: string;
+  description: string;
+  permissions: Permission[];
+  is_system: boolean;
+  sort_order: number;
+};
+
+/** A role as the admin pages see it, with how many people hold it. */
+export type RoleWithCount = Role & { holders: number };
+
+/** The role names and permissions a signed-in person has right now. */
+export type Access = {
+  roleIds: string[];
+  roleNames: string[];
+  permissions: Permission[];
+};
+
+export const NO_ACCESS: Access = { roleIds: [], roleNames: [], permissions: [] };
+
+export function isPermission(value: unknown): value is Permission {
+  return typeof value === 'string' && value in PERMISSIONS;
 }
 
-export function isAdmin(roles: readonly string[] | null | undefined): boolean {
-  return !!roles?.includes('ADMIN');
+/** Keep known permissions, add the ones they imply, and return them in a stable order. */
+export function normalizePermissions(value: unknown): Permission[] {
+  const set = new Set<Permission>();
+  for (const item of Array.isArray(value) ? value : []) {
+    if (!isPermission(item)) continue;
+    set.add(item);
+    for (const implied of PERMISSIONS[item].implies) set.add(implied);
+  }
+  return ALL_PERMISSIONS.filter((p) => set.has(p));
 }
 
-export function isMember(roles: readonly string[] | null | undefined): boolean {
-  return can(roles, 'elections.participate');
+/** Permissions a role really grants. Admin always gets everything. */
+export function rolePermissions(role: Pick<Role, 'id' | 'permissions'>): Permission[] {
+  return role.id === ADMIN_ROLE_ID ? [...ALL_PERMISSIONS] : normalizePermissions(role.permissions);
 }
 
-/** Keep only known roles, always include USER, and drop duplicates. */
-export function validateRoles(roles: unknown): UserRole[] {
-  const list = Array.isArray(roles) ? roles : [];
-  return USER_ROLES.filter((role) => role === 'USER' || list.includes(role));
+export function can(permissions: readonly string[] | null | undefined, permission: Permission): boolean {
+  return !!permissions?.includes(permission);
 }
 
-/** Roles that may be saved on a user row (MEMBER is never stored). */
-export function storableRoles(roles: unknown): UserRole[] {
-  return validateRoles(roles).filter((role) => role !== 'MEMBER');
+export function canAny(permissions: readonly string[] | null | undefined, list: Permission[]): boolean {
+  return list.some((p) => can(permissions, p));
 }
 
-/** True if saving `newRoles` for `userEmail` would leave nobody with ADMIN. */
-export async function wouldRemoveLastAdmin(
-  userEmail: string,
-  newRoles: UserRole[],
-  supabase: SupabaseClient
-): Promise<boolean> {
-  if (newRoles.includes('ADMIN')) return false;
-
-  const { count, error } = await supabase
-    .from('users')
-    .select('id', { count: 'exact', head: true })
-    .neq('email', userEmail)
-    .contains('roles', ['ADMIN']);
-  if (error) throw error;
-
-  return (count ?? 0) === 0;
+/** True if `actor` holds every permission in `wanted`, so granting them isn't an escalation. */
+export function holdsAll(actor: readonly string[], wanted: readonly Permission[]): boolean {
+  return wanted.every((p) => actor.includes(p));
 }
+
+/** Can someone with `actor` permissions give or take away this role? */
+export function canAssignRole(actor: readonly string[], role: Pick<Role, 'id' | 'permissions'>): boolean {
+  if (role.id === MEMBER_ROLE_ID) return false; // comes from the roster
+  return can(actor, 'roles.assign') && holdsAll(actor, rolePermissions(role));
+}
+
+/** Combine roles into one person's access. */
+export function accessFromRoles(roles: Role[]): Access {
+  const sorted = [...roles].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+  const set = new Set<Permission>();
+  for (const role of sorted) for (const p of rolePermissions(role)) set.add(p);
+  return {
+    roleIds: sorted.map((r) => r.id),
+    roleNames: sorted.map((r) => r.name),
+    permissions: ALL_PERMISSIONS.filter((p) => set.has(p)),
+  };
+}
+
+/** Access used by the local-only dev sign-in, which doesn't touch the database. */
+export const DEV_ACCESS: Record<'USER' | 'MEMBER' | 'EXEC' | 'ADMIN', Access> = {
+  USER: NO_ACCESS,
+  MEMBER: { roleIds: ['member'], roleNames: ['Cohort member'], permissions: ['hub.access', 'elections.participate'] },
+  EXEC: {
+    roleIds: ['member', 'exec'],
+    roleNames: ['Cohort member', 'Executive board'],
+    permissions: normalizePermissions(['elections.participate', 'roster.edit', 'applications.review']),
+  },
+  ADMIN: { roleIds: ['member', 'admin'], roleNames: ['Cohort member', 'Admin'], permissions: [...ALL_PERMISSIONS] },
+};

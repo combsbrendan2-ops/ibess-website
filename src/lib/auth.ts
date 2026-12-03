@@ -1,11 +1,9 @@
 import { NextAuthOptions } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { isAdminEmail } from './admin';
 import { getSupabase } from './supabase';
-import { validateRoles } from './roles';
-import { loadAccess } from './roster';
-import type { UserRole } from '@/types/next-auth';
+import { DEV_ACCESS, can } from './roles';
+import { loadAccess } from './access';
 
 // Dev Fast-Login is strictly restricted to local development.
 // It can NEVER be enabled in production (checked again in each callback).
@@ -37,15 +35,16 @@ export const authOptions: NextAuthOptions = {
                 console.error('[SECURITY ALERT] dev-login provider attempted outside development mode');
                 return null;
               }
-              const role = (validateRoles([credentials?.role]).pop() ?? 'USER') as UserRole;
+              const raw = String(credentials?.role ?? 'USER');
+              const role = (raw in DEV_ACCESS ? raw : 'USER') as keyof typeof DEV_ACCESS;
               const slug = role.toLowerCase();
-              // Exec and admin dev users are cohort members too
-              const roles = validateRoles(role === 'USER' ? [] : ['MEMBER', role]);
+              const access = DEV_ACCESS[role];
               return {
                 id: `dev-${slug}`,
                 name: `Dev ${role.charAt(0)}${slug.slice(1)}`,
                 email: `dev-${slug}@example.test`,
-                roles,
+                roleNames: access.roleNames,
+                permissions: access.permissions,
               };
             },
           }),
@@ -54,9 +53,9 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     /**
-     * Only people on the cohort roster can sign in. Admins (stored role or
-     * ADMIN_EMAILS) and exec board members can always sign in so they can
-     * manage the roster.
+     * Sign-in needs the "Open the member hub" permission: everyone on the
+     * roster has it through the Member role, and people off the roster can
+     * get it from another role (e.g. Admin, or anyone in ADMIN_EMAILS).
      */
     async signIn({ user, account }) {
       if (account?.provider === 'dev-login') {
@@ -68,9 +67,7 @@ export const authOptions: NextAuthOptions = {
 
       try {
         const access = await loadAccess(email);
-        const allowed =
-          access.onRoster || isAdminEmail(email) || access.storedRoles.some((r) => r === 'EXEC' || r === 'ADMIN');
-        if (!allowed) {
+        if (!can(access.permissions, 'hub.access')) {
           console.log('Sign-in rejected: not on the cohort roster', { email });
           return '/auth/error?error=NotOnRoster';
         }
@@ -82,7 +79,6 @@ export const authOptions: NextAuthOptions = {
             name: user.name || '',
             image: user.image || null,
             google_id: account?.providerAccountId ?? null,
-            roles: isAdminEmail(email) ? ['USER', 'ADMIN'] : ['USER'],
           });
           if (error) throw error;
         } else {
@@ -109,7 +105,8 @@ export const authOptions: NextAuthOptions = {
       if (account?.provider === 'dev-login' || token.isDevUser) {
         if (!isDevOnly()) return {} as typeof token;
         if (user) {
-          token.roles = (user as { roles?: UserRole[] }).roles ?? ['USER'];
+          token.roleNames = user.roleNames ?? [];
+          token.permissions = user.permissions ?? [];
           token.isDevUser = true;
         }
         return token;
@@ -119,10 +116,13 @@ export const authOptions: NextAuthOptions = {
       // from the roster or changing their role applies immediately.
       if (token.email) {
         try {
-          token.roles = (await loadAccess(token.email)).roles;
+          const access = await loadAccess(token.email);
+          token.roleNames = access.roleNames;
+          token.permissions = access.permissions;
         } catch (error) {
           console.error('Could not load roles; keeping the previous ones.', error);
-          token.roles = token.roles ?? ['USER'];
+          token.roleNames = token.roleNames ?? [];
+          token.permissions = token.permissions ?? [];
         }
       }
       return token;
@@ -131,7 +131,8 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub || '';
-        session.user.roles = token.roles?.length ? token.roles : ['USER'];
+        session.user.roleNames = token.roleNames ?? [];
+        session.user.permissions = token.permissions ?? [];
         if (token.isDevUser) {
           session.user.name = token.name || session.user.name;
           session.user.email = token.email || session.user.email;

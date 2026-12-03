@@ -4,7 +4,7 @@ import { requireUser, serverError } from '@/lib/session';
 
 /** All join requests, pending first, newest first within each group. */
 export async function GET() {
-  const guard = await requireUser('roster.manage');
+  const guard = await requireUser('applications.review');
   if (guard.response) return guard.response;
   try {
     const { data, error } = await getSupabase()

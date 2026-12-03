@@ -1,26 +1,50 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api-client';
-import type { RosterEntry } from '@/lib/types';
+import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, can, canAssignRole, type Permission, type RoleWithCount } from '@/lib/roles';
+import type { OffRosterPerson, RosterEntry } from '@/lib/types';
 import { Badge, Notice, Panel, buttonClass, formatDate, inputClass, labelClass } from '../ui';
 
-type AddResult = { roster: RosterEntry[]; added: number; updated: number; skipped: string[] };
+type RosterData = { roster: RosterEntry[]; others: OffRosterPerson[] };
+type AddResult = RosterData & { added: number; updated: number; skipped: string[] };
+type Person = { email: string; name: string; signedIn: boolean; roleIds: string[]; created_at?: string };
 
-export default function RosterManager({ currentEmail }: { currentEmail: string }) {
-  const [roster, setRoster] = useState<RosterEntry[] | null>(null);
+const ALL = '';
+
+export default function RosterManager({
+  currentEmail,
+  permissions,
+}: {
+  currentEmail: string;
+  permissions: Permission[];
+}) {
+  const canEdit = can(permissions, 'roster.edit');
+  const canAssign = can(permissions, 'roles.assign');
+
+  const [data, setData] = useState<RosterData | null>(null);
+  const [roles, setRoles] = useState<RoleWithCount[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [newRoleIds, setNewRoleIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [query, setQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState(ALL);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkRole, setBulkRole] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ roster: RosterEntry[] }>('/api/admin/roster');
-      setRoster(data.roster);
+      const [rosterData, roleData] = await Promise.all([
+        api<RosterData>('/api/admin/roster'),
+        api<{ roles: RoleWithCount[] }>('/api/admin/roles'),
+      ]);
+      setData(rosterData);
+      setRoles(roleData.roles);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     }
@@ -30,12 +54,54 @@ export default function RosterManager({ currentEmail }: { currentEmail: string }
     load();
   }, [load]);
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (roster ?? []).filter((r) => !q || r.email.includes(q) || r.name.toLowerCase().includes(q));
-  }, [roster, query]);
+  const roleById = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
+  const assignable = useMemo(() => roles.filter((r) => canAssignRole(permissions, r)), [roles, permissions]);
+  const extraRoles = roles.filter((r) => r.id !== MEMBER_ROLE_ID);
 
-  const signedInCount = roster?.filter((r) => r.signedIn).length ?? 0;
+  const matches = useCallback(
+    (person: Person, onRoster: boolean) => {
+      const q = query.trim().toLowerCase();
+      if (q && !person.email.includes(q) && !person.name.toLowerCase().includes(q)) return false;
+      if (roleFilter === ALL) return true;
+      if (roleFilter === MEMBER_ROLE_ID) return onRoster;
+      return person.roleIds.includes(roleFilter);
+    },
+    [query, roleFilter]
+  );
+
+  const visibleRoster = useMemo(() => (data?.roster ?? []).filter((p) => matches(p, true)), [data, matches]);
+  const visibleOthers = useMemo(() => (data?.others ?? []).filter((p) => matches(p, false)), [data, matches]);
+  const visibleEmails = [...visibleRoster, ...visibleOthers].map((p) => p.email);
+  const allVisibleSelected = visibleEmails.length > 0 && visibleEmails.every((e) => selected.has(e));
+
+  const signedInCount = data?.roster.filter((r) => r.signedIn).length ?? 0;
+
+  function applyAssignments(assignments: Record<string, string[]>) {
+    setData((d) =>
+      d
+        ? {
+            roster: d.roster.map((p) => (p.email in assignments ? { ...p, roleIds: assignments[p.email] } : p)),
+            others: d.others
+              .map((p) => (p.email in assignments ? { ...p, roleIds: assignments[p.email] } : p))
+              .filter((p) => p.roleIds.length > 0),
+          }
+        : d
+    );
+    // Keep the holder counts in the filter fresh
+    api<{ roles: RoleWithCount[] }>('/api/admin/roles').then((r) => setRoles(r.roles)).catch(() => {});
+  }
+
+  async function changeRoles(emails: string[], add: string[], remove: string[]) {
+    if (remove.includes(ADMIN_ROLE_ID) && emails.includes(currentEmail)) {
+      if (!window.confirm('Take away your own Admin role? You may lose access to this page.')) return false;
+    }
+    const result = await api<{ assignments: Record<string, string[]> }>('/api/admin/role-assignments', {
+      method: 'POST',
+      body: JSON.stringify({ emails, add, remove }),
+    });
+    applyAssignments(result.assignments);
+    return true;
+  }
 
   async function handleAdd(event: React.FormEvent) {
     event.preventDefault();
@@ -43,15 +109,22 @@ export default function RosterManager({ currentEmail }: { currentEmail: string }
     setAddError(null);
     setSkipped([]);
     try {
-      const result = await api<AddResult>('/api/admin/roster', { method: 'POST', body: JSON.stringify({ text }) });
-      setRoster(result.roster);
+      const result = await api<AddResult>('/api/admin/roster', {
+        method: 'POST',
+        body: JSON.stringify({ text, roleIds: newRoleIds }),
+      });
+      setData({ roster: result.roster, others: result.others });
       setSkipped(result.skipped);
       setText(result.skipped.join('\n'));
       const parts = [
         result.added && `${result.added} added`,
         result.updated && `${result.updated} already on the roster`,
       ].filter(Boolean);
-      toast.success(parts.join(', ') || 'Roster saved');
+      const roleNote = newRoleIds.length
+        ? ` with ${newRoleIds.map((id) => roleById.get(id)?.name ?? id).join(', ')}`
+        : '';
+      toast.success((parts.join(', ') || 'Roster saved') + roleNote);
+      if (newRoleIds.length) load();
     } catch (err) {
       setAddError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -61,17 +134,26 @@ export default function RosterManager({ currentEmail }: { currentEmail: string }
 
   async function remove(entry: RosterEntry) {
     const self = entry.email === currentEmail;
+    const keepsRoles = entry.roleIds.length > 0;
     const message = self
-      ? 'Remove yourself from the roster? You keep access only if you are an admin or on the executive board.'
-      : `Remove ${entry.name || entry.email} from the roster? They won’t be able to sign in.`;
+      ? 'Remove yourself from the roster? You keep access only through your other roles.'
+      : `Remove ${entry.name || entry.email} from the roster?${
+          keepsRoles
+            ? ' They keep their other roles; take those away too if they should lose access.'
+            : ' They won’t be able to sign in.'
+        }`;
     if (!window.confirm(message)) return;
     setRemoving(entry.email);
     try {
-      const data = await api<{ roster: RosterEntry[] }>(
-        `/api/admin/roster?email=${encodeURIComponent(entry.email)}`,
-        { method: 'DELETE' }
-      );
-      setRoster(data.roster);
+      const result = await api<RosterData>(`/api/admin/roster?email=${encodeURIComponent(entry.email)}`, {
+        method: 'DELETE',
+      });
+      setData(result);
+      setSelected((s) => {
+        const next = new Set(s);
+        next.delete(entry.email);
+        return next;
+      });
       toast.success(`${entry.name || entry.email} removed`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -80,102 +162,378 @@ export default function RosterManager({ currentEmail }: { currentEmail: string }
     }
   }
 
+  async function bulk(action: 'add' | 'remove') {
+    const role = roleById.get(bulkRole);
+    if (!role) return;
+    const emails = [...selected];
+    setBusy(true);
+    try {
+      const done = await changeRoles(emails, action === 'add' ? [role.id] : [], action === 'remove' ? [role.id] : []);
+      if (done) {
+        const n = `${emails.length} ${emails.length === 1 ? 'person' : 'people'}`;
+        toast.success(action === 'add' ? `${role.name} given to ${n}` : `${role.name} taken away from ${n}`);
+        setSelected(new Set());
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleSelected(email: string) {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(email)) next.delete(email);
+      else next.add(email);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (allVisibleSelected) visibleEmails.forEach((e) => next.delete(e));
+      else visibleEmails.forEach((e) => next.add(e));
+      return next;
+    });
+  }
+
+  const row = (person: Person, onRoster: boolean) => {
+    const display = person.name || person.email;
+    const personRoles = person.roleIds.map((id) => roleById.get(id)).filter((r): r is RoleWithCount => !!r);
+    return (
+      <li key={person.email} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+        {canAssign && (
+          <input
+            type="checkbox"
+            checked={selected.has(person.email)}
+            onChange={() => toggleSelected(person.email)}
+            aria-label={`Select ${display}`}
+            className="size-4 shrink-0 cursor-pointer accent-ink"
+          />
+        )}
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="truncate font-medium text-ink">
+            {display}
+            {person.email === currentEmail && <span className="ml-2 text-sm font-normal text-slate">(you)</span>}
+          </p>
+          <p className="truncate text-sm text-slate">
+            {person.name ? person.email : ''}
+            {person.created_at && `${person.name ? ', ' : ''}added ${formatDate(person.created_at)}`}
+          </p>
+          {personRoles.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {personRoles.map((r) => (
+                <Badge key={r.id} tone={r.id === ADMIN_ROLE_ID ? 'cobalt' : 'neutral'}>{r.name}</Badge>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {person.signedIn ? <Badge tone="ledger">Signed in</Badge> : <Badge>Not yet</Badge>}
+          {canAssign && (
+            <RolePicker
+              person={person}
+              roles={extraRoles}
+              assignable={assignable}
+              disabled={busy}
+              onChange={async (roleId, give) => {
+                const role = roleById.get(roleId);
+                try {
+                  const done = await changeRoles([person.email], give ? [roleId] : [], give ? [] : [roleId]);
+                  if (done && role) {
+                    toast.success(give ? `${role.name} given to ${display}` : `${role.name} taken away from ${display}`);
+                  }
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : String(err));
+                }
+              }}
+            />
+          )}
+          {canEdit && onRoster && (
+            <button
+              type="button"
+              onClick={() => remove(person as RosterEntry)}
+              disabled={removing !== null}
+              className={buttonClass.quiet}
+              aria-label={`Remove ${display} from the roster`}
+            >
+              {removing === person.email ? 'Removing…' : 'Remove'}
+            </button>
+          )}
+        </div>
+      </li>
+    );
+  };
+
+  const roster = data?.roster;
+
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section aria-labelledby="roster-heading" className="space-y-4 xl:order-1">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className={canEdit ? 'grid gap-8 2xl:grid-cols-[minmax(0,1fr)_340px]' : 'space-y-8'}>
+      <section aria-labelledby="roster-heading" className="order-2 min-w-0 space-y-4 2xl:order-1">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 id="roster-heading" className="text-lg font-semibold text-ink">
+            <h2 id="roster-heading" className="whitespace-nowrap text-lg font-semibold text-ink">
               {roster ? `${roster.length} in the cohort` : 'The cohort'}
             </h2>
-            {roster && roster.length > 0 && (
-              <p className="text-sm text-slate">{signedInCount} have signed in</p>
-            )}
+            {roster && roster.length > 0 && <p className="text-sm text-slate">{signedInCount} have signed in</p>}
           </div>
-          <label className="sm:w-72">
-            <span className="sr-only">Search the roster</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name or email"
-              className={inputClass}
-            />
-          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="sm:w-52">
+              <span className="sr-only">Show people with role</span>
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={inputClass}>
+                <option value={ALL}>Everyone</option>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.holders})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="sm:w-60">
+              <span className="sr-only">Search the roster</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search name or email"
+                className={inputClass}
+              />
+            </label>
+          </div>
         </div>
+
+        {canAssign && selected.size > 0 && (
+          <Panel className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+            <p className="text-sm font-medium text-ink sm:mr-auto">
+              {selected.size} selected{' '}
+              <button type="button" onClick={() => setSelected(new Set())} className="ml-1 text-slate underline underline-offset-4 hover:text-ink">
+                Clear
+              </button>
+            </p>
+            <label className="sm:w-48">
+              <span className="sr-only">Role to change</span>
+              <select value={bulkRole} onChange={(e) => setBulkRole(e.target.value)} className={inputClass}>
+                <option value="">Choose a role</option>
+                {assignable.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => bulk('add')} disabled={!bulkRole || busy} className={buttonClass.primary}>
+                Give role
+              </button>
+              <button type="button" onClick={() => bulk('remove')} disabled={!bulkRole || busy} className={buttonClass.secondary}>
+                Take away
+              </button>
+            </div>
+          </Panel>
+        )}
 
         {loadError ? (
           <Notice title="The roster couldn’t load" tone="alert">{loadError}</Notice>
-        ) : !roster ? (
+        ) : !data ? (
           <p className="text-slate">Loading the roster…</p>
-        ) : roster.length === 0 ? (
+        ) : data.roster.length === 0 && data.others.length === 0 ? (
           <Notice title="The roster is empty">
-            Paste the cohort’s emails in the form to let them sign in. Until then, only admins can sign in.
+            {canEdit
+              ? 'Paste the cohort’s emails in the form to let them sign in. Until then, only admins can sign in.'
+              : 'Nobody has been added yet.'}
           </Notice>
         ) : (
-          <Panel className="overflow-hidden">
-            <ul className="divide-y divide-rule">
-              {visible.map((entry) => (
-                <li key={entry.email} className="flex items-center justify-between gap-4 px-5 py-3.5">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-ink">{entry.name || entry.email}</p>
-                    <p className="truncate text-sm text-slate">
-                      {entry.name ? `${entry.email}, ` : ''}added {formatDate(entry.created_at)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {entry.signedIn ? <Badge tone="ledger">Signed in</Badge> : <Badge>Not yet</Badge>}
-                    <button
-                      type="button"
-                      onClick={() => remove(entry)}
-                      disabled={removing !== null}
-                      className={buttonClass.quiet}
-                      aria-label={`Remove ${entry.name || entry.email}`}
-                    >
-                      {removing === entry.email ? 'Removing…' : 'Remove'}
-                    </button>
-                  </div>
-                </li>
-              ))}
-              {visible.length === 0 && <li className="px-5 py-8 text-slate">No one matches that search.</li>}
-            </ul>
-          </Panel>
+          <>
+            {canAssign && visibleEmails.length > 0 && (
+              <label className="flex items-center gap-2 px-1 text-sm text-slate">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleAllVisible}
+                  className="size-4 cursor-pointer accent-ink"
+                />
+                Select all {visibleEmails.length} shown
+              </label>
+            )}
+            <Panel className="overflow-visible">
+              <ul className="divide-y divide-rule">
+                {visibleRoster.map((p) => row(p, true))}
+                {visibleRoster.length === 0 && <li className="px-5 py-8 text-slate">No one on the roster matches.</li>}
+              </ul>
+            </Panel>
+
+            {visibleOthers.length > 0 && (
+              <section aria-labelledby="others-heading" className="space-y-3 pt-4">
+                <div>
+                  <h2 id="others-heading" className="text-lg font-semibold text-ink">Not on the roster</h2>
+                  <p className="text-sm text-slate">
+                    These people hold a role without being cohort members. They can sign in if one of their roles lets
+                    them open the hub.
+                  </p>
+                </div>
+                <Panel className="overflow-visible">
+                  <ul className="divide-y divide-rule">{visibleOthers.map((p) => row(p, false))}</ul>
+                </Panel>
+              </section>
+            )}
+          </>
         )}
       </section>
 
-      <form onSubmit={handleAdd} className="xl:order-2 xl:sticky xl:top-24 xl:self-start">
-        <Panel className="space-y-4 p-6">
-          <h2 className="text-lg font-semibold text-ink">Add people</h2>
-          <div>
-            <label htmlFor="roster-text" className={labelClass}>
-              One person per line
-            </label>
-            <textarea
-              id="roster-text"
-              rows={9}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setAddError(null);
-              }}
-              placeholder={'uniqname@umich.edu\nJordan Lee, jlee@umich.edu\nPriya Raman <praman@umich.edu>'}
-              className={`${inputClass} mt-1.5 font-mono text-sm leading-relaxed`}
-            />
-            <p className="mt-1.5 text-sm text-slate">
-              Paste a column from a spreadsheet or a CSV. Names are optional.
-            </p>
-          </div>
-          {skipped.length > 0 && (
-            <p className="text-sm text-amber">
-              {skipped.length} line{skipped.length === 1 ? '' : 's'} had no valid email and {skipped.length === 1 ? 'was' : 'were'} left in the box.
-            </p>
-          )}
-          <p role="alert" className="text-sm text-alert empty:hidden">{addError}</p>
-          <button type="submit" disabled={adding || !text.trim()} className={`${buttonClass.primary} w-full`}>
-            {adding ? 'Adding…' : 'Add to roster'}
-          </button>
-        </Panel>
-      </form>
+      {canEdit && (
+        <form onSubmit={handleAdd} className="order-1 2xl:sticky 2xl:top-24 2xl:order-2 2xl:self-start">
+          <Panel className="space-y-4 p-6">
+            <h2 className="text-lg font-semibold text-ink">Add people</h2>
+            <div
+              className={`grid gap-4 ${
+                canAssign && assignable.length > 0 ? 'sm:grid-cols-[minmax(0,1fr)_200px] 2xl:grid-cols-1' : ''
+              }`}
+            >
+            <div>
+              <label htmlFor="roster-text" className={labelClass}>
+                One person per line
+              </label>
+              <textarea
+                id="roster-text"
+                rows={6}
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setAddError(null);
+                }}
+                placeholder={'uniqname@umich.edu\nJordan Lee, jlee@umich.edu\nPriya Raman <praman@umich.edu>'}
+                className={`${inputClass} mt-1.5 font-mono text-sm leading-relaxed`}
+              />
+              <p className="mt-1.5 text-sm text-slate">Paste a column from a spreadsheet or a CSV. Names are optional.</p>
+            </div>
+            {canAssign && assignable.length > 0 && (
+              <fieldset>
+                <legend className={labelClass}>Also give them</legend>
+                <div className="mt-2 space-y-1.5">
+                  {assignable.map((r) => (
+                    <label key={r.id} className="flex cursor-pointer items-center gap-2 text-sm text-graphite">
+                      <input
+                        type="checkbox"
+                        checked={newRoleIds.includes(r.id)}
+                        onChange={() =>
+                          setNewRoleIds((ids) => (ids.includes(r.id) ? ids.filter((i) => i !== r.id) : [...ids, r.id]))
+                        }
+                        className="size-4 accent-ink"
+                      />
+                      {r.name}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-sm text-slate">Everyone on the roster is a cohort member already.</p>
+              </fieldset>
+            )}
+            </div>
+            {skipped.length > 0 && (
+              <p className="text-sm text-amber">
+                {skipped.length} line{skipped.length === 1 ? '' : 's'} had no valid email and{' '}
+                {skipped.length === 1 ? 'was' : 'were'} left in the box.
+              </p>
+            )}
+            <p role="alert" className="text-sm text-alert empty:hidden">{addError}</p>
+            <button type="submit" disabled={adding || !text.trim()} className={`${buttonClass.primary} w-full`}>
+              {adding ? 'Adding…' : 'Add to roster'}
+            </button>
+          </Panel>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** A small menu of role checkboxes for one person. Each change saves right away. */
+function RolePicker({
+  person,
+  roles,
+  assignable,
+  disabled,
+  onChange,
+}: {
+  person: Person;
+  roles: RoleWithCount[];
+  assignable: RoleWithCount[];
+  disabled: boolean;
+  onChange: (roleId: string, give: boolean) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState<{ roleId: string; give: boolean } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const canChange = new Set(assignable.map((r) => r.id));
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        disabled={disabled}
+        aria-expanded={open}
+        aria-haspopup="true"
+        className={buttonClass.quiet}
+      >
+        Edit roles
+      </button>
+      {open && (
+        <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-rule bg-panel p-2 shadow-lg">
+          <p className="px-2 pb-1 pt-1 text-sm font-medium text-ink">Roles for {person.name || person.email}</p>
+          <ul>
+            {roles.map((role) => {
+              const allowed = canChange.has(role.id);
+              return (
+                <li key={role.id}>
+                  <label
+                    className={`flex items-start gap-2 rounded-md px-2 py-1.5 text-sm ${
+                      allowed ? 'cursor-pointer hover:bg-mist' : 'cursor-not-allowed text-slate'
+                    }`}
+                    title={allowed ? undefined : 'This role has permissions you don’t have.'}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={saving?.roleId === role.id ? saving.give : person.roleIds.includes(role.id)}
+                      disabled={!allowed || saving !== null}
+                      onChange={async (e) => {
+                        setSaving({ roleId: role.id, give: e.target.checked });
+                        await onChange(role.id, e.target.checked);
+                        setSaving(null);
+                      }}
+                      className="mt-0.5 size-4 accent-ink"
+                    />
+                    <span>
+                      {role.name}
+                      {saving?.roleId === role.id && <span className="ml-1 text-slate">saving…</span>}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="px-2 pt-1 text-xs text-slate">Changes save right away.</p>
+        </div>
+      )}
     </div>
   );
 }

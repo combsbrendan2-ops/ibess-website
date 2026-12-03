@@ -1,45 +1,72 @@
 import { NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
-import { badRequest, requireUser, serverError } from '@/lib/session';
+import { badRequest, forbidden, requireUser, serverError } from '@/lib/session';
 import { parseRosterText } from '@/lib/roster';
 import { audit } from '@/lib/audit';
-import type { RosterEntry } from '@/lib/types';
+import { listRoles, loadAssignments } from '@/lib/access';
+import { MEMBER_ROLE_ID, canAssignRole } from '@/lib/roles';
+import type { OffRosterPerson, RosterEntry } from '@/lib/types';
 
 const MAX_ENTRIES = 500;
 
-async function listRoster(): Promise<RosterEntry[]> {
+/**
+ * The roster with each person's roles and sign-in status, plus people who
+ * hold a role but aren't on the roster (e.g. admins), so they stay visible.
+ */
+async function listRoster(): Promise<{ roster: RosterEntry[]; others: OffRosterPerson[] }> {
   const supabase = getSupabase();
-  const { data: roster, error } = await supabase
-    .from('roster')
-    .select('email, name, added_by, created_at')
-    .order('name', { ascending: true });
-  if (error) throw error;
+  const [rosterRes, assignments] = await Promise.all([
+    supabase.from('roster').select('email, name, added_by, created_at').order('name', { ascending: true }),
+    loadAssignments(undefined, supabase),
+  ]);
+  if (rosterRes.error) throw rosterRes.error;
+  const roster = rosterRes.data ?? [];
 
-  const emails = (roster ?? []).map((r) => r.email);
-  const signedIn = new Set<string>();
+  const onRoster = new Set(roster.map((r) => r.email));
+  const offRosterEmails = [...assignments.keys()].filter((email) => !onRoster.has(email));
+  const emails = [...onRoster, ...offRosterEmails];
+
+  const users = new Map<string, string>();
   if (emails.length) {
-    const { data: users, error: usersError } = await supabase.from('users').select('email').in('email', emails);
-    if (usersError) throw usersError;
-    for (const u of users ?? []) signedIn.add(u.email);
+    const { data, error } = await supabase.from('users').select('email, name').in('email', emails);
+    if (error) throw error;
+    for (const u of data ?? []) users.set(u.email, u.name ?? '');
   }
 
-  return (roster ?? []).map((r) => ({ ...r, signedIn: signedIn.has(r.email) }));
+  return {
+    roster: roster.map((r) => ({
+      ...r,
+      signedIn: users.has(r.email),
+      roleIds: assignments.get(r.email) ?? [],
+    })),
+    others: offRosterEmails
+      .map((email) => ({
+        email,
+        name: users.get(email) ?? '',
+        signedIn: users.has(email),
+        roleIds: assignments.get(email) ?? [],
+      }))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email)),
+  };
 }
 
-/** The cohort roster, with whether each person has signed in yet. */
+/** The cohort roster, with roles and whether each person has signed in yet. */
 export async function GET() {
-  const guard = await requireUser('roster.manage');
+  const guard = await requireUser('roster.view');
   if (guard.response) return guard.response;
   try {
-    return NextResponse.json({ roster: await listRoster() });
+    return NextResponse.json(await listRoster());
   } catch (error) {
     return serverError(error);
   }
 }
 
-/** Add people from pasted text (one per line). Existing emails get their name updated. */
+/**
+ * Add people from pasted text (one per line). Existing emails get their name
+ * updated. Optional roleIds are given to everyone in the paste.
+ */
 export async function POST(request: Request) {
-  const guard = await requireUser('roster.manage');
+  const guard = await requireUser('roster.edit');
   if (guard.response) return guard.response;
   const { user } = guard;
 
@@ -54,8 +81,21 @@ export async function POST(request: Request) {
   }
   if (entries.length > MAX_ENTRIES) return badRequest(`Add at most ${MAX_ENTRIES} people at a time.`);
 
+  const roleIds = [
+    ...new Set((Array.isArray(body.roleIds) ? body.roleIds : []).filter((id: unknown) => typeof id === 'string')),
+  ].filter((id) => id !== MEMBER_ROLE_ID) as string[];
+
   try {
     const supabase = getSupabase();
+
+    const roles = roleIds.length ? await listRoles(supabase) : [];
+    for (const id of roleIds) {
+      const role = roles.find((r) => r.id === id);
+      if (!role) return NextResponse.json({ error: 'One of those roles no longer exists.' }, { status: 404 });
+      if (!canAssignRole(user.permissions, role)) {
+        return forbidden(`You can’t give people ${role.name}: it has permissions you don’t have.`);
+      }
+    }
     const { data: existing, error: findError } = await supabase
       .from('roster')
       .select('email, name')
@@ -72,22 +112,36 @@ export async function POST(request: Request) {
     const { error } = await supabase.from('roster').upsert(rows, { onConflict: 'email' });
     if (error) throw error;
 
+    if (roleIds.length) {
+      const assignmentRows = entries.flatMap((e) =>
+        roleIds.map((role_id) => ({ email: e.email, role_id, assigned_by: user.email }))
+      );
+      const { error: assignError } = await supabase
+        .from('role_assignments')
+        .upsert(assignmentRows, { onConflict: 'email,role_id', ignoreDuplicates: true });
+      if (assignError) throw assignError;
+    }
+
     const added = entries.filter((e) => !existingNames.has(e.email)).length;
     await audit(user.email, 'roster.added', 'roster', 'bulk', {
       added,
       updated: entries.length - added,
       emails: entries.map((e) => e.email),
+      ...(roleIds.length ? { roles: roleIds.map((id) => roles.find((r) => r.id === id)?.name ?? id) } : {}),
     });
 
-    return NextResponse.json({ roster: await listRoster(), added, updated: entries.length - added, skipped });
+    return NextResponse.json({ ...(await listRoster()), added, updated: entries.length - added, skipped });
   } catch (error) {
     return serverError(error);
   }
 }
 
-/** Remove one person. They lose access on their next page load. */
+/**
+ * Remove one person from the roster. They lose the Member role on their next
+ * page load; any other roles they hold stay until someone takes them away.
+ */
 export async function DELETE(request: Request) {
-  const guard = await requireUser('roster.manage');
+  const guard = await requireUser('roster.edit');
   if (guard.response) return guard.response;
   const { user } = guard;
 
@@ -98,7 +152,7 @@ export async function DELETE(request: Request) {
     const { error } = await getSupabase().from('roster').delete().eq('email', email);
     if (error) throw error;
     await audit(user.email, 'roster.removed', 'roster', email);
-    return NextResponse.json({ roster: await listRoster() });
+    return NextResponse.json(await listRoster());
   } catch (error) {
     return serverError(error);
   }
