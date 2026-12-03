@@ -37,6 +37,10 @@ export async function loadAccess(rawEmail: string): Promise<{
 
 const EMAIL = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
+export function isValidEmail(email: string) {
+  return email.length <= 254 && EMAIL.test(email);
+}
+
 /**
  * Parse pasted roster text: one person per line, as "email", "Name, email",
  * "email, Name" or "Name <email>". Returns valid entries and the lines it skipped.

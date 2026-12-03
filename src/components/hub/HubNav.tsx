@@ -15,7 +15,12 @@ export default function HubNav({ roles, name, email }: { roles: UserRole[]; name
   ];
 
   const adminItems: Item[] = [
-    ...(can(roles, 'roster.manage') ? [{ href: '/hub/admin/roster', label: 'Cohort roster' }] : []),
+    ...(can(roles, 'roster.manage')
+      ? [
+          { href: '/hub/admin/applications', label: 'Applications' },
+          { href: '/hub/admin/roster', label: 'Cohort roster' },
+        ]
+      : []),
     ...(can(roles, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
     ...(can(roles, 'permissions.manage') ? [{ href: '/hub/admin/permissions', label: 'Permissions' }] : []),
   ];

@@ -34,6 +34,23 @@ create table if not exists roster (
 );
 
 -- ---------------------------------------------------------------------------
+-- Requests to join the roster, from the public application form.
+-- Approving one adds the email to the roster.
+-- ---------------------------------------------------------------------------
+create table if not exists join_requests (
+  id          uuid primary key default gen_random_uuid(),
+  email       text not null unique,
+  first_name  text not null,
+  last_name   text not null,
+  status      text not null default 'pending' check (status in ('pending', 'approved', 'denied')),
+  reviewed_by text,
+  reviewed_at timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists join_requests_status_idx on join_requests (status);
+
+-- ---------------------------------------------------------------------------
 -- Executive board elections
 -- ---------------------------------------------------------------------------
 create table if not exists elections (
@@ -103,6 +120,7 @@ create table if not exists audit_log (
 
 alter table users               enable row level security;
 alter table roster              enable row level security;
+alter table join_requests       enable row level security;
 alter table elections           enable row level security;
 alter table election_positions  enable row level security;
 alter table exec_applications   enable row level security;

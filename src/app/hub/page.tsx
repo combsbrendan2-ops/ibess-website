@@ -7,7 +7,7 @@ import { Badge, DatabaseNotice, PageHeader, Panel, buttonClass, statusTone } fro
 
 type Overview = {
   openElections: { id: string; title: string; status: string }[];
-  roster: { total: number; signedIn: number } | null;
+  roster: { total: number; signedIn: number; pendingApplications: number } | null;
 };
 
 async function loadOverview(roles: string[]): Promise<Overview> {
@@ -32,7 +32,12 @@ async function loadOverview(roles: string[]): Promise<Overview> {
       if (usersError) throw usersError;
       signedIn = count ?? 0;
     }
-    roster = { total: emails.length, signedIn };
+    const { count: pending, error: pendingError } = await supabase
+      .from('join_requests')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending');
+    if (pendingError) throw pendingError;
+    roster = { total: emails.length, signedIn, pendingApplications: pending ?? 0 };
   }
 
   return { openElections: elections ?? [], roster };
@@ -91,9 +96,17 @@ export default async function HubOverview() {
               <p className="text-sm text-slate">
                 on the roster, {overview.roster.signedIn} signed in so far
               </p>
-              <Link href="/hub/admin/roster" className={`${buttonClass.secondary} mt-5`}>
-                Manage the roster
-              </Link>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {overview.roster.pendingApplications > 0 && (
+                  <Link href="/hub/admin/applications" className={buttonClass.primary}>
+                    Review {overview.roster.pendingApplications} application
+                    {overview.roster.pendingApplications === 1 ? '' : 's'}
+                  </Link>
+                )}
+                <Link href="/hub/admin/roster" className={buttonClass.secondary}>
+                  Manage the roster
+                </Link>
+              </div>
             </Panel>
           )}
         </div>

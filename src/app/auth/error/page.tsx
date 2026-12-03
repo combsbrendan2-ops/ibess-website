@@ -7,7 +7,7 @@ import { Suspense } from 'react';
 const messages: Record<string, { title: string; body: string }> = {
   NotOnRoster: {
     title: 'That account isn’t on the cohort roster',
-    body: 'IBESS is for the IBE cohort only. Sign in with your umich.edu account, or ask an executive board member to add your email to the roster.',
+    body: 'IBESS is for the IBE cohort only. If you’re in the cohort, apply to join and the executive board will add you. Already approved? Sign in with the Google account you applied with.',
   },
   AccessDenied: {
     title: 'That account can’t sign in',
@@ -40,9 +40,21 @@ function AuthErrorContent() {
         <h1 className="font-wide text-2xl font-bold tracking-tight text-ink">{message.title}</h1>
         <p className="mt-3 leading-relaxed text-graphite">{message.body}</p>
         <div className="mt-8 flex flex-wrap gap-3">
+          {code === 'NotOnRoster' && (
+            <Link
+              href="/apply"
+              className="rounded-md bg-ink px-5 py-3 font-semibold text-white transition-colors hover:bg-graphite"
+            >
+              Apply to join
+            </Link>
+          )}
           <Link
             href="/auth/signin"
-            className="rounded-md bg-ink px-5 py-3 font-semibold text-white transition-colors hover:bg-graphite"
+            className={
+              code === 'NotOnRoster'
+                ? 'rounded-md border border-rule px-5 py-3 font-semibold text-graphite transition-colors hover:border-graphite'
+                : 'rounded-md bg-ink px-5 py-3 font-semibold text-white transition-colors hover:bg-graphite'
+            }
           >
             Try signing in again
           </Link>

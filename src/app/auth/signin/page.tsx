@@ -77,8 +77,9 @@ function SignInContent() {
         </div>
 
         <p className="mt-6 text-center text-sm text-slate">
-          <Link href="/" className="underline underline-offset-4 hover:text-ink">
-            Back to the IBESS home page
+          Not on the roster yet?{' '}
+          <Link href="/apply" className="font-medium text-ink underline underline-offset-4">
+            Apply to join
           </Link>
         </p>
       </div>
