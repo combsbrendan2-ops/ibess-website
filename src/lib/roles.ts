@@ -18,12 +18,14 @@ export type Permission =
   | 'elections.results'
   | 'roles.assign'
   | 'roles.manage'
+  | 'calendar.edit'
+  | 'calendar.manage'
   | 'hub.tabs.edit';
 
 export type PermissionInfo = {
   label: string;
   description: string;
-  group: 'Membership' | 'Roster' | 'Elections' | 'Roles' | 'Hub content';
+  group: 'Membership' | 'Roster' | 'Elections' | 'Calendar' | 'Roles' | 'Hub content';
   /** Permissions that come with this one, so the pages it unlocks are reachable. */
   implies: Permission[];
 };
@@ -71,6 +73,18 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
     group: 'Elections',
     implies: ['hub.access'],
   },
+  'calendar.edit': {
+    label: 'Edit the calendar',
+    description: 'Create, change and delete events on the member calendar. Everyone in the hub can see it.',
+    group: 'Calendar',
+    implies: ['hub.access'],
+  },
+  'calendar.manage': {
+    label: 'Connect Google Calendar',
+    description: 'Choose which Google Calendar the member calendar syncs with, and run a sync.',
+    group: 'Calendar',
+    implies: ['hub.access', 'calendar.edit'],
+  },
   'roles.assign': {
     label: 'Assign roles',
     description: 'Give people roles from the roster. Only roles whose permissions they already have.',
@@ -93,7 +107,7 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
-export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Roles', 'Hub content'] as const;
+export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Calendar', 'Roles', 'Hub content'] as const;
 
 export const ADMIN_ROLE_ID = 'admin';
 export const MEMBER_ROLE_ID = 'member';
@@ -177,7 +191,7 @@ export const DEV_ACCESS: Record<'USER' | 'MEMBER' | 'EXEC' | 'ADMIN', Access> = 
   EXEC: {
     roleIds: ['member', 'exec'],
     roleNames: ['Cohort member', 'Executive board'],
-    permissions: normalizePermissions(['elections.participate', 'roster.edit', 'applications.review']),
+    permissions: normalizePermissions(['elections.participate', 'roster.edit', 'applications.review', 'calendar.edit']),
   },
   ADMIN: { roleIds: ['member', 'admin'], roleNames: ['Cohort member', 'Admin'], permissions: [...ALL_PERMISSIONS] },
 };

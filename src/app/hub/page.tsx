@@ -6,6 +6,7 @@ import HubBlocks from '@/components/hub/HubBlocks';
 import { listBlocks } from '@/lib/hub-tabs-db';
 import type { HubBlock } from '@/lib/hub-tabs';
 import { Badge, DatabaseNotice, PageHeader, Panel, buttonClass, statusTone } from '@/components/hub/ui';
+import WeekAhead from '@/components/calendar/WeekAhead';
 
 type Overview = {
   openElections: { id: string; title: string; status: string }[];
@@ -86,6 +87,8 @@ export default async function HubOverview() {
       />
 
       {posts.length > 0 && <HubBlocks blocks={posts} />}
+
+      <WeekAhead canEdit={can(user.permissions, 'calendar.edit')} />
 
       {!overview ? (
         <DatabaseNotice />
