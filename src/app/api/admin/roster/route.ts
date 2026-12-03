@@ -3,6 +3,7 @@ import { getSupabase } from '@/lib/supabase';
 import { badRequest, forbidden, requireUser, serverError } from '@/lib/session';
 import { cleanRosterEdit, parseRosterText } from '@/lib/roster';
 import { audit } from '@/lib/audit';
+import { deleteMemberData } from '@/lib/members-db';
 import { listRoles, loadAssignments } from '@/lib/access';
 import { MEMBER_ROLE_ID, canAssignRole } from '@/lib/roles';
 import type { OffRosterPerson, RosterEntry } from '@/lib/types';
@@ -18,7 +19,7 @@ async function listRoster(): Promise<{ roster: RosterEntry[]; others: OffRosterP
   const [rosterRes, assignments] = await Promise.all([
     supabase
       .from('roster')
-      .select('email, name, grade_level, added_by, created_at')
+      .select('email, name, grad_year, added_by, created_at')
       .order('name', { ascending: true }),
     loadAssignments(undefined, supabase),
   ]);
@@ -140,8 +141,8 @@ export async function POST(request: Request) {
 }
 
 /**
- * Change one person's name and/or grade level. Email can't change here.
- * Body: { name?: string, grade_level?: GradeLevel | null }
+ * Change one person's name and/or class year. Email can't change here.
+ * Body: { name?: string, grad_year?: number | null }
  */
 export async function PATCH(request: Request) {
   const guard = await requireUser('roster.edit');
@@ -154,13 +155,13 @@ export async function PATCH(request: Request) {
   const body = await request.json().catch(() => ({}));
   const clean = cleanRosterEdit(body && typeof body === 'object' ? body : {});
   if ('error' in clean) return badRequest(clean.error);
-  if (Object.keys(clean).length === 0) return badRequest('Change a name or grade level first.');
+  if (Object.keys(clean).length === 0) return badRequest('Change a name or class year first.');
 
   try {
     const supabase = getSupabase();
     const { data: current, error: findError } = await supabase
       .from('roster')
-      .select('email, name, grade_level')
+      .select('email, name, grad_year')
       .eq('email', email)
       .maybeSingle();
     if (findError) throw findError;
@@ -195,6 +196,7 @@ export async function DELETE(request: Request) {
   try {
     const { error } = await getSupabase().from('roster').delete().eq('email', email);
     if (error) throw error;
+    await deleteMemberData(email);
     await audit(user.email, 'roster.removed', 'roster', email);
     return NextResponse.json(await listRoster());
   } catch (error) {

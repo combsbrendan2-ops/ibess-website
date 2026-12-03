@@ -3,17 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api-client';
 import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, can, canAssignRole, type Permission, type RoleWithCount } from '@/lib/roles';
-import { GRADE_LEVELS } from '@/lib/roster';
 import type { OffRosterPerson, RosterEntry } from '@/lib/types';
 import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/20/solid';
 import { Badge, Notice, Panel, buttonClass, formatDate, inputClass, labelClass } from '../ui';
 
 type RosterData = { roster: RosterEntry[]; others: OffRosterPerson[] };
 type AddResult = RosterData & { added: number; updated: number; skipped: string[] };
-type Person = { email: string; name: string; signedIn: boolean; roleIds: string[]; created_at?: string; grade_level?: string | null };
+type Person = { email: string; name: string; signedIn: boolean; roleIds: string[]; created_at?: string; grad_year?: number | null };
 
 const ALL = '';
-const NO_GRADE = '';
 
 /** Toolbar controls: one height and text size for the filter, search and button */
 const control = `${inputClass.replace('py-2.5', 'py-0')} h-10 text-sm`;
@@ -42,7 +40,7 @@ export default function RosterManager({
   const [bulkRole, setBulkRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<{ email: string; name: string; grade: string } | null>(null);
+  const [editing, setEditing] = useState<{ email: string; name: string; gradYear: string } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -142,7 +140,7 @@ export default function RosterManager({
 
   function startEdit(person: Person) {
     setEditError(null);
-    setEditing({ email: person.email, name: person.name, grade: person.grade_level ?? NO_GRADE });
+    setEditing({ email: person.email, name: person.name, gradYear: person.grad_year ? String(person.grad_year) : '' });
   }
 
   async function saveEdit(event: React.FormEvent) {
@@ -153,7 +151,7 @@ export default function RosterManager({
     try {
       const result = await api<RosterData>(`/api/admin/roster?email=${encodeURIComponent(editing.email)}`, {
         method: 'PATCH',
-        body: JSON.stringify({ name: editing.name, grade_level: editing.grade || null }),
+        body: JSON.stringify({ name: editing.name, grad_year: editing.gradYear.trim() || null }),
       });
       setData(result);
       setEditing(null);
@@ -266,17 +264,15 @@ export default function RosterManager({
             </p>
           </div>
           <label className="space-y-1.5">
-            <span className={labelClass}>Grade level</span>
-            <select
-              value={editing.grade}
-              onChange={(e) => setEditing({ ...editing, grade: e.target.value })}
+            <span className={labelClass}>Class year</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              value={editing.gradYear}
+              onChange={(e) => setEditing({ ...editing, gradYear: e.target.value })}
+              placeholder="2028"
               className={`${inputClass} py-2 text-sm`}
-            >
-              <option value={NO_GRADE}>Not set</option>
-              {GRADE_LEVELS.map((g) => (
-                <option key={g} value={g}>{g}</option>
-              ))}
-            </select>
+            />
           </label>
           <div className="flex items-end gap-2">
             <button type="submit" disabled={savingEdit} className={buttonClass.primary}>
@@ -319,8 +315,8 @@ export default function RosterManager({
         <p className="w-full min-w-0 truncate text-slate md:w-auto" title={person.email}>
           {person.email}
         </p>
-        <p className={`whitespace-nowrap text-slate md:hidden lg:block ${person.grade_level ? '' : 'hidden lg:block'}`}>
-          {person.grade_level ?? <span aria-label="No grade level">—</span>}
+        <p className={`whitespace-nowrap text-slate md:hidden lg:block ${person.grad_year ? '' : 'hidden lg:block'}`}>
+          {person.grad_year ?? <span aria-label="No class year">—</span>}
         </p>
         <div className={`min-w-0 flex-wrap gap-1 ${personRoles.length > 0 ? 'flex' : 'hidden md:flex'}`}>
           {personRoles.length > 0 ? (
@@ -370,7 +366,7 @@ export default function RosterManager({
               disabled={editing !== null || removing !== null}
               className="inline-flex size-10 items-center justify-center rounded-md text-ink transition-colors hover:bg-mist disabled:opacity-50 md:size-8"
               aria-label={`Edit ${display}`}
-              title="Edit name or grade level"
+              title="Edit name or class year"
             >
               <PencilIcon aria-hidden className="size-4" />
             </button>
@@ -412,7 +408,7 @@ export default function RosterManager({
         ))}
       <span>Name</span>
       <span>Email</span>
-      <span className="hidden lg:inline">Grade</span>
+      <span className="hidden lg:inline">Class year</span>
       <span>Roles</span>
       <span>Added</span>
       <span>Status</span>

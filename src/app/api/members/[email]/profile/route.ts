@@ -1,0 +1,62 @@
+import { NextResponse } from 'next/server';
+import { getSupabase } from '@/lib/supabase';
+import { badRequest, requireUser, serverError } from '@/lib/session';
+import { loadProfile, saveProfile } from '@/lib/members-db';
+import { cleanProfile } from '@/lib/profile';
+import { audit } from '@/lib/audit';
+import type { AlumniOverride } from '@/lib/alumni';
+
+/**
+ * Edit anyone's profile. Besides the profile fields this accepts `grad_year`,
+ * `hidden` and `alumni_override`, which members can't change themselves.
+ */
+export async function PUT(request: Request, { params }: { params: Promise<{ email: string }> }) {
+  const guard = await requireUser('roster.edit');
+  if (guard.response) return guard.response;
+  const { user } = guard;
+
+  let email: string;
+  try {
+    email = decodeURIComponent((await params).email).trim().toLowerCase();
+  } catch {
+    return badRequest('That email link isn’t valid.');
+  }
+  if (!email) return badRequest('Choose someone to edit.');
+
+  const raw = await request.json().catch(() => null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return badRequest('Send the profile as an object.');
+  const { hidden, alumni_override, ...rest } = raw as Record<string, unknown>;
+
+  const extra: { grad_year?: number | null; hidden?: boolean; alumni_override?: AlumniOverride | null } = {};
+  if (hidden !== undefined) {
+    if (typeof hidden !== 'boolean') return badRequest('Hidden must be true or false.');
+    extra.hidden = hidden;
+  }
+  if (alumni_override !== undefined) {
+    if (alumni_override !== null && alumni_override !== 'alumni' && alumni_override !== 'member') {
+      return badRequest('Choose alumni, member or automatic for the alumni setting.');
+    }
+    extra.alumni_override = alumni_override;
+  }
+
+  const clean = cleanProfile(rest);
+  if ('error' in clean) return badRequest(clean.error);
+  if ('grad_year' in clean) extra.grad_year = clean.grad_year;
+
+  try {
+    const supabase = getSupabase();
+    const { data: row, error } = await supabase.from('roster').select('email').eq('email', email).maybeSingle();
+    if (error) throw error;
+    if (!row) return NextResponse.json({ error: 'That person isn’t on the roster.' }, { status: 404 });
+
+    await saveProfile(email, clean.profile, extra);
+    await audit(user.email, 'member.profile_update', 'member', email, {
+      changed: [...Object.keys(rest), ...(hidden !== undefined ? ['hidden'] : []), ...(alumni_override !== undefined ? ['alumni_override'] : [])],
+    });
+
+    const person = await loadProfile(email);
+    return NextResponse.json({ person });
+  } catch (error) {
+    return serverError(error);
+  }
+}

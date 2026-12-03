@@ -3,7 +3,7 @@
 export type RosterEntry = {
   email: string;
   name: string;
-  grade_level: string | null;
+  grad_year: number | null;
   added_by: string | null;
   created_at: string;
   /** Has this person signed in at least once? */

@@ -4,36 +4,36 @@ export function isValidEmail(email: string) {
   return email.length <= 254 && EMAIL.test(email);
 }
 
-/** Grade levels a roster person can be given. Keep in step with the check in supabase/schema.sql. */
-export const GRADE_LEVELS = ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate'] as const;
-export type GradeLevel = (typeof GRADE_LEVELS)[number];
-
 export const MAX_ROSTER_NAME = 80;
 
 /**
- * Clean a roster edit. Only name and grade level can change; an `email` field
+ * Clean a roster edit. Only name and class year can change; an `email` field
  * is refused because email is the key for sign-in and roles. A missing field
  * means "leave it alone". Returns an error message or the clean values.
  */
-export function cleanRosterEdit(body: Record<string, unknown>):
-  | { error: string }
-  | { name?: string; grade_level?: GradeLevel | null } {
+export function cleanRosterEdit(
+  body: Record<string, unknown>,
+  now: Date = new Date(),
+): { error: string } | { name?: string; grad_year?: number | null } {
   if ('email' in body) return { error: 'Emails can’t be changed. Remove the person and add them again instead.' };
 
-  const out: { name?: string; grade_level?: GradeLevel | null } = {};
+  const out: { name?: string; grad_year?: number | null } = {};
   if (body.name !== undefined) {
     if (typeof body.name !== 'string') return { error: 'The name must be text.' };
     const name = body.name.trim().replace(/\s+/g, ' ');
     if (name.length > MAX_ROSTER_NAME) return { error: `Keep the name under ${MAX_ROSTER_NAME} characters.` };
     out.name = name;
   }
-  if (body.grade_level !== undefined) {
-    if (body.grade_level === null || body.grade_level === '') {
-      out.grade_level = null;
-    } else if ((GRADE_LEVELS as readonly unknown[]).includes(body.grade_level)) {
-      out.grade_level = body.grade_level as GradeLevel;
+  if (body.grad_year !== undefined) {
+    if (body.grad_year === null || body.grad_year === '') {
+      out.grad_year = null;
     } else {
-      return { error: `Choose a grade level from: ${GRADE_LEVELS.join(', ')}, or leave it blank.` };
+      const year = now.getUTCFullYear();
+      const g = typeof body.grad_year === 'string' && /^\d{4}$/.test(body.grad_year) ? Number(body.grad_year) : body.grad_year;
+      if (typeof g !== 'number' || !Number.isInteger(g) || g < year - 8 || g > year + 8) {
+        return { error: `Enter a class year between ${year - 8} and ${year + 8}, or leave it blank.` };
+      }
+      out.grad_year = g;
     }
   }
   return out;
