@@ -6,7 +6,7 @@ import { getCurrentUser } from '@/lib/session';
 import { can } from '@/lib/roles';
 import { Notice } from '@/components/hub/ui';
 import { visibleTabsFor } from '@/lib/hub-tabs-db';
-import ProfileBanner from '@/components/members/ProfileBanner';
+import OnboardingGate from '@/components/members/OnboardingGate';
 import { loadOnboarding } from '@/lib/onboarding';
 import { onboardingGate } from '@/lib/profile';
 
@@ -35,10 +35,12 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   }
 
   const { mode, missing } = await loadOnboarding(user.email);
-  const pathname = (await headers()).get('x-pathname') ?? '';
-  const gate = onboardingGate({ mode, missing, pathname, canEditRoster: can(user.permissions, 'roster.edit') });
-  if (gate === 'redirect') redirect('/hub/profile?required=1');
-  const onProfilePage = pathname === '/hub/profile' || pathname.startsWith('/hub/profile/');
+  const canEditRoster = can(user.permissions, 'roster.edit');
+  // Fast path on hard loads. Without the header we don't guess; the client gate handles it
+  const pathname = (await headers()).get('x-pathname');
+  if (pathname && onboardingGate({ mode, missing, pathname, canEditRoster }) === 'redirect') {
+    redirect('/hub/profile?required=1');
+  }
 
   const tabs = await visibleTabsFor(user.roleIds).catch((error) => {
     console.error('Could not load hub tabs:', error);
@@ -60,7 +62,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
         />
         {/* Each section's entrance runs from hub/template.tsx, so it replays on every switch */}
         <main className="min-w-0">
-          {gate === 'banner' && !onProfilePage && <ProfileBanner missing={missing} />}
+          <OnboardingGate mode={mode} missing={missing} canEditRoster={canEditRoster} />
           {children}
         </main>
       </div>
