@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, 
 import toast from 'react-hot-toast';
 import { XMarkIcon } from '@heroicons/react/20/solid';
 import { api } from '@/lib/api-client';
-import { FIELD_INTERESTS, LINKEDIN_RE, MAJORS, checkPhotoUpload } from '@/lib/profile';
+import { CLUB_NAMES } from '@/lib/clubs';
+import { FIELD_INTERESTS, LINKEDIN_RE, MAJORS, MAX_CLUBS, canonicalClub, checkPhotoUpload } from '@/lib/profile';
 import type { DirectoryPerson, Experience } from '@/lib/types';
 import { Panel, buttonClass, inputClass, labelClass } from '@/components/hub/ui';
 import Avatar from './Avatar';
@@ -26,7 +27,6 @@ type Draft = {
 };
 type Errors = Record<string, string>;
 
-const MAX_CLUBS = 15;
 const MAX_EXPERIENCES = 20;
 const LOCKED_HINT = 'Set by the board. Ask a board member to change it.';
 
@@ -190,7 +190,6 @@ export default function ProfileForm({
   const [saving, setSaving] = useState(false);
   const [clubText, setClubText] = useState('');
   const [clubError, setClubError] = useState('');
-  const [clubOptions, setClubOptions] = useState<string[]>([]);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -200,16 +199,6 @@ export default function ProfileForm({
   const focusAfterAdd = useRef<string | null>(null);
 
   const yearDisabled = locked && !adminFields;
-
-  useEffect(() => {
-    let live = true;
-    api<{ clubs: string[] }>('/api/members')
-      .then((d) => live && setClubOptions(d.clubs ?? []))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (serverError) alertRef.current?.focus();
@@ -294,13 +283,14 @@ export default function ProfileForm({
 
   /** Add the typed club. Returns the new list, or null when it can't be added. */
   const addClub = (): string[] | null => {
-    const name = clubText.trim();
-    if (!name) return draft.clubs;
-    if (name.length > 60) {
-      setClubError('Shorten the club name to 60 characters or fewer.');
+    const text = clubText.trim();
+    if (!text) return draft.clubs;
+    const name = canonicalClub(text);
+    if (!name) {
+      setClubError('Pick a club from the MaizePages list. Start typing to see matches.');
       return null;
     }
-    if (draft.clubs.some((c) => c.toLowerCase() === name.toLowerCase())) {
+    if (draft.clubs.some((c) => c === name)) {
       setClubText('');
       return draft.clubs;
     }
@@ -371,6 +361,9 @@ export default function ProfileForm({
     if (saving) return;
     const clubs = addClub();
     const found = allErrors(draft);
+    if (draft.clubs.some((c) => !canonicalClub(c))) {
+      found.clubs = 'Remove the clubs marked “not on list” and add each one from the MaizePages list.';
+    }
     setErrors(found);
     const first = Object.keys(found)[0] ?? (clubs ? null : 'clubs');
     if (first) {
@@ -414,7 +407,7 @@ export default function ProfileForm({
   };
 
   const hasUpload = person.has_uploaded_photo;
-  const availableClubs = clubOptions.filter((c) => !draft.clubs.some((d) => d.toLowerCase() === c.toLowerCase()));
+  const availableClubs = CLUB_NAMES.filter((c) => !draft.clubs.includes(c));
 
   return (
     <div
@@ -586,14 +579,14 @@ export default function ProfileForm({
 
         <Section title="Clubs" description={adminFields ? 'Other clubs and teams they’re part of.' : 'Other clubs and teams you’re part of.'}>
           <label htmlFor={fieldId('clubs')} className={labelClass}>
-            Add a club
+            Add a club from the MaizePages list
           </label>
           <div className="mt-1.5 flex gap-2">
             <input
               id={fieldId('clubs')}
               value={clubText}
               list="pf-club-options"
-              placeholder="Type a club and press Enter"
+              placeholder="Start typing, then pick a club from the list"
               onChange={(e) => {
                 setClubText(e.target.value);
                 if (clubError) setClubError('');
@@ -617,15 +610,18 @@ export default function ProfileForm({
               <option key={c} value={c} />
             ))}
           </datalist>
-          <FieldError id={fieldId('clubs')} message={clubError} />
+          <FieldError id={fieldId('clubs')} message={clubError || errors.clubs || ''} />
           {draft.clubs.length > 0 && (
             <ul aria-label={adminFields ? 'Clubs' : 'Your clubs'} className="mt-3 flex flex-wrap gap-2">
-              {draft.clubs.map((c) => (
+              {draft.clubs.map((c) => {
+                const listed = !!canonicalClub(c);
+                return (
                 <li
                   key={c}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-mist py-1 pl-3 pr-1 text-sm text-graphite"
+                  className={`inline-flex max-w-full items-center gap-1 rounded-full py-1 pl-3 pr-1 text-sm ${listed ? 'bg-mist text-graphite' : 'bg-rule text-ink'}`}
                 >
                   <span className="min-w-0 truncate">{c}</span>
+                  {!listed && <span className="shrink-0 text-xs text-slate">(not on list)</span>}
                   <button
                     type="button"
                     aria-label={`Remove ${c}`}
@@ -636,7 +632,8 @@ export default function ProfileForm({
                     <XMarkIcon className="size-4" />
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </Section>

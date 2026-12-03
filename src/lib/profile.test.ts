@@ -12,6 +12,7 @@ import {
   sniffImageType,
   standing,
 } from './profile';
+import { CLUB_NAMES } from './clubs';
 import type { DirectoryPerson } from './types';
 
 const NOW = new Date('2026-12-03');
@@ -52,9 +53,13 @@ test('cleanProfile validates majors', () => {
   assert.equal(ok({ majors: ['CS'], major_other: 'x' }).profile.major_other, '');
 });
 
-test('cleanProfile dedupes and limits clubs and experiences', () => {
-  assert.deepEqual(ok({ clubs: ['Solar Car', 'solar car'] }).profile.clubs, ['Solar Car']);
-  assert.ok('error' in cleanProfile({ clubs: Array.from({ length: 16 }, (_, i) => `c${i}`) }, NOW));
+test('cleanProfile only accepts clubs from the MaizePages list', () => {
+  const [a, b] = CLUB_NAMES;
+  assert.ok('error' in cleanProfile({ clubs: ['Not A Real Club'] }, NOW));
+  assert.deepEqual(ok({ clubs: [a, a.toUpperCase(), ` ${b} `] }).profile.clubs, [a, b]);
+  assert.deepEqual(ok({ clubs: [a.toLowerCase()] }).profile.clubs, [a]);
+  assert.ok('error' in cleanProfile({ clubs: CLUB_NAMES.slice(0, 16) }, NOW));
+  assert.ok('error' in cleanProfile({ clubs: 'Solar Car' }, NOW));
   const exp = { kind: 'job', company: 'A', role: 'B' };
   assert.ok('error' in cleanProfile({ experiences: Array.from({ length: 21 }, () => exp) }, NOW));
 });

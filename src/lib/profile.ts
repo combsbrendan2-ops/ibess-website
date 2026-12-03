@@ -1,4 +1,7 @@
+import { CLUB_NAMES } from './clubs';
 import type { DirectoryPerson, DirectorySettings, Experience, MemberProfile, RequiredField } from './types';
+
+export const MAX_CLUBS = 15;
 
 export const MAJORS: { value: string; label: string; long: string }[] = [
   { value: 'AERO', label: 'AERO', long: 'Aerospace Engineering' },
@@ -64,21 +67,27 @@ export const LINKEDIN_RE = /^https:\/\/(www\.)?linkedin\.com\//;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-function cleanList(raw: unknown, max: number, maxLen: number, label: string): string[] | { error: string } {
+/** Club names keyed by their lowercase form, for matching what members type or send. */
+const CLUB_LOOKUP = new Map(CLUB_NAMES.map((name) => [name.toLowerCase(), name]));
+
+/** The MaizePages spelling of a club, or null when it isn't on the list (case and extra spaces ignored). */
+export function canonicalClub(value: string): string | null {
+  return CLUB_LOOKUP.get(value.trim().toLowerCase()) ?? null;
+}
+
+/** Clubs must come from the MaizePages list, stored under their list spelling. */
+function pickClubs(raw: unknown): string[] | { error: string } {
   if (raw === undefined || raw === null) return [];
-  if (!Array.isArray(raw)) return { error: `${label} must be a list.` };
-  const seen = new Set<string>();
+  if (!Array.isArray(raw)) return { error: 'Clubs must be a list.' };
   const out: string[] = [];
   for (const item of raw) {
-    if (typeof item !== 'string') return { error: `${label} must be text.` };
-    const v = item.trim();
-    if (!v) continue;
-    if (v.length > maxLen) return { error: `Shorten each ${label.toLowerCase()} entry to ${maxLen} characters or fewer.` };
-    if (seen.has(v.toLowerCase())) continue;
-    seen.add(v.toLowerCase());
-    out.push(v);
+    if (typeof item !== 'string') return { error: 'Clubs must be text.' };
+    if (!item.trim()) continue;
+    const club = canonicalClub(item);
+    if (!club) return { error: 'Choose each club from the MaizePages list.' };
+    if (!out.includes(club)) out.push(club);
   }
-  if (out.length > max) return { error: `Add up to ${max} ${label.toLowerCase()}.` };
+  if (out.length > MAX_CLUBS) return { error: `Add up to ${MAX_CLUBS} clubs.` };
   return out;
 }
 
@@ -104,7 +113,7 @@ export function cleanProfile(
   if ('error' in majors) return majors;
   const interests = pick(b.field_interests, FIELD_INTERESTS, 'field interests');
   if ('error' in interests) return interests;
-  const clubs = cleanList(b.clubs, 15, 60, 'Clubs');
+  const clubs = pickClubs(b.clubs);
   if ('error' in clubs) return clubs;
 
   const major_other = majors.includes('Other') ? str(b.major_other) : '';
