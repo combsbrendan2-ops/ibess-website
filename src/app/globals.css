@@ -119,11 +119,89 @@ body {
   animation: ibess-progress 2.4s cubic-bezier(0.1, 0.6, 0.3, 1) both;
 }
 
+/* Hub sections: each navigation replays this (see app/hub/template.tsx) */
+@keyframes ibess-section {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hub-section {
+  animation: ibess-section 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Dialogs and popovers rise in; the modal backdrop fades in behind them */
+@keyframes ibess-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ibess-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[role='dialog'] {
+  animation: ibess-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+div:has(> [aria-modal='true']) {
+  animation: ibess-fade 150ms ease-out both;
+}
+
+/*
+ * Every control eases its colour, border, shadow and press state, so hover
+ * and focus feel continuous. Lives in the base layer so Tailwind utilities
+ * such as transition-colors still take precedence where they're set.
+ */
+@layer base {
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role='button'] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, outline-color;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  button:not(:disabled):active,
+  [role='button']:not([aria-disabled='true']):active {
+    transform: scale(0.98);
+    transition-duration: 100ms;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hub-curtain,
   .hub-enter,
-  .hub-progress {
+  .hub-section,
+  .hub-progress,
+  [role='dialog'],
+  div:has(> [aria-modal='true']) {
     animation: none;
+  }
+
+  button:active,
+  [role='button']:active {
+    transform: none !important;
   }
 }
 

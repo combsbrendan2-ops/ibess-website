@@ -39,7 +39,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     <>
       {banner}
       <div className="mx-auto grid grid-cols-[minmax(0,1fr)] gap-8 px-5 py-8 sm:px-8 lg:px-12 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
-        {/* Plays once when the hub first loads; the layout stays mounted between hub pages */}
+        {/* The sidebar plays once when the hub first loads; it stays mounted between hub pages */}
         <HubNav
           tabs={tabs.map((t) => ({ id: t.id, title: t.title }))}
           roleNames={user.roleNames}
@@ -48,9 +48,8 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           email={user.email}
           isAdmin={user.isAdmin}
         />
-        <main className="hub-enter min-w-0" style={{ '--enter-delay': '90ms' } as React.CSSProperties}>
-          {children}
-        </main>
+        {/* Each section's entrance runs from hub/template.tsx, so it replays on every switch */}
+        <main className="min-w-0">{children}</main>
       </div>
     </>
   );
