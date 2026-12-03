@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SITE } from '@/lib/site';
+import ContactEmail from '@/components/legal/ContactEmail';
 
 export const LEGAL_UPDATED = 'December 3, 2026';
 
@@ -15,8 +15,7 @@ export default function LegalPage({ title, children }: { title: string; children
       </div>
 
       <p className="mt-12 border-t border-rule pt-6 text-sm text-slate">
-        Questions about this page? Email{' '}
-        <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.
+        Questions about this page? Contact <ContactEmail />.
       </p>
     </main>
   );

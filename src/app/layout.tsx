@@ -19,6 +19,7 @@ export const metadata: Metadata = {
   },
   description:
     "IBESS is a student society for people who want to understand both how a product works and why it should exist.",
+  openGraph: { siteName: "IBESS", type: "website" },
 };
 
 export default function RootLayout({

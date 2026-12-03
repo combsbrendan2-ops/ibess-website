@@ -1,0 +1,5 @@
+export const metadata = { title: 'Sign-in problem' };
+
+export default function ErrorLayout({ children }: { children: React.ReactNode }) {
+  return children;
+}

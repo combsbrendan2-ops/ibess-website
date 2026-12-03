@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import LegalPage from '@/components/legal/LegalPage';
 import { SITE } from '@/lib/site';
+import ContactEmail from '@/components/legal/ContactEmail';
 
 export const metadata: Metadata = {
   title: 'Privacy policy',
@@ -100,7 +101,7 @@ export default function PrivacyPage() {
         <li>Sign out at any time from the header to end your session.</li>
       </ul>
       <p>
-        To make a request, email <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a> from the address
+        To make a request, contact <ContactEmail /> from the address
         you use with the site. We will respond within a reasonable time.
       </p>
 

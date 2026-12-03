@@ -138,7 +138,7 @@ export default function ApplyForm() {
               <p className="mt-4 text-center text-xs leading-relaxed text-slate">
                 Your name and email are used only to review your application. See our{' '}
                 <Link href="/privacy" className="underline underline-offset-4 hover:text-ink">Privacy policy</Link> and{' '}
-                <Link href="/terms" className="underline underline-offset-4 hover:text-ink">Terms of use</Link>.
+                <Link href="/terms" className="underline underline-offset-4 hover:text-ink">Terms&nbsp;of&nbsp;use</Link>.
               </p>
             </form>
           )}

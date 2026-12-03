@@ -25,8 +25,9 @@ export function SignInAction({ className, label }: { className: string; label?: 
 }
 
 export function ContactLink({ className, prefix = 'Contact' }: { className: string; prefix?: string }) {
+  if (!SITE.contactEmail) return null;
   return (
-    <a href={`mailto:${SITE.contactEmail}`} className={className}>
+    <a href={`mailto:${SITE.contactEmail}`} className={`inline-block py-2 ${className}`}>
       {prefix ? `${prefix} ` : ''}
       <span className="underline decoration-current/30 underline-offset-4">{SITE.contactEmail}</span>
     </a>

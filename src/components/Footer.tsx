@@ -10,15 +10,17 @@ export default function Footer() {
           © {year} {SITE.fullName}
         </p>
         <nav aria-label="Legal" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <Link href="/privacy" className="hover:text-ink">
+          <Link href="/privacy" className="inline-block py-2 hover:text-ink">
             Privacy policy
           </Link>
-          <Link href="/terms" className="hover:text-ink">
+          <Link href="/terms" className="inline-block py-2 hover:text-ink">
             Terms of use
           </Link>
-          <a href={`mailto:${SITE.contactEmail}`} className="hover:text-ink">
-            Contact
-          </a>
+          {SITE.contactEmail && (
+            <a href={`mailto:${SITE.contactEmail}`} className="inline-block py-2 hover:text-ink">
+              Contact
+            </a>
+          )}
         </nav>
       </div>
     </footer>
