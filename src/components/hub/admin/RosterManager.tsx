@@ -30,7 +30,6 @@ export default function RosterManager({
   const [roles, setRoles] = useState<RoleWithCount[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const [newRoleIds, setNewRoleIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -118,7 +117,7 @@ export default function RosterManager({
     try {
       const result = await api<AddResult>('/api/admin/roster', {
         method: 'POST',
-        body: JSON.stringify({ text, roleIds: newRoleIds }),
+        body: JSON.stringify({ text }),
       });
       setData({ roster: result.roster, others: result.others });
       setSkipped(result.skipped);
@@ -128,11 +127,7 @@ export default function RosterManager({
         result.added && `${result.added} added`,
         result.updated && `${result.updated} already on the roster`,
       ].filter(Boolean);
-      const roleNote = newRoleIds.length
-        ? ` with ${newRoleIds.map((id) => roleById.get(id)?.name ?? id).join(', ')}`
-        : '';
-      toast.success((parts.join(', ') || 'Roster saved') + roleNote);
-      if (newRoleIds.length) load();
+      toast.success(parts.join(', ') || 'Roster saved');
     } catch (err) {
       setAddError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -461,45 +456,22 @@ export default function RosterManager({
               <h2 className="text-lg font-semibold text-ink">Add people</h2>
               <p className="hidden text-sm text-slate sm:block">Paste a column from a spreadsheet or a CSV. Names are optional.</p>
             </div>
-            <div className={`mt-4 grid gap-x-8 gap-y-4 ${canAssign && assignable.length > 0 ? 'md:grid-cols-[minmax(0,36rem)_auto]' : ''}`}>
-              <div>
-                <label htmlFor="roster-text" className={labelClass}>
-                  Emails, one per line
-                </label>
-                <textarea
-                  ref={textRef}
-                  id="roster-text"
-                  rows={4}
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    setAddError(null);
-                  }}
-                  placeholder={'uniqname@umich.edu\nJordan Lee, jlee@umich.edu\nPriya Raman <praman@umich.edu>'}
-                  className={`${inputClass} mt-1.5 resize-y font-mono text-sm leading-relaxed`}
-                />
-              </div>
-              {canAssign && assignable.length > 0 && (
-                <fieldset>
-                  <legend className={labelClass}>Also give them</legend>
-                  <div className="mt-2 space-y-2">
-                    {assignable.map((r) => (
-                      <label key={r.id} className="flex cursor-pointer items-center gap-2 text-sm text-graphite">
-                        <input
-                          type="checkbox"
-                          checked={newRoleIds.includes(r.id)}
-                          onChange={() =>
-                            setNewRoleIds((ids) => (ids.includes(r.id) ? ids.filter((i) => i !== r.id) : [...ids, r.id]))
-                          }
-                          className="size-4 accent-ink"
-                        />
-                        {r.name}
-                      </label>
-                    ))}
-                  </div>
-                  <p className="mt-2 max-w-56 text-xs text-slate">Everyone on the roster is a cohort member already.</p>
-                </fieldset>
-              )}
+            <div className="mt-4">
+              <label htmlFor="roster-text" className={labelClass}>
+                Emails, one per line
+              </label>
+              <textarea
+                ref={textRef}
+                id="roster-text"
+                rows={4}
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setAddError(null);
+                }}
+                placeholder={'uniqname@umich.edu\nJordan Lee, jlee@umich.edu\nPriya Raman <praman@umich.edu>'}
+                className={`${inputClass} mt-1.5 resize-y font-mono text-sm leading-relaxed`}
+              />
             </div>
             {skipped.length > 0 && (
               <p className="mt-3 text-sm text-amber">
