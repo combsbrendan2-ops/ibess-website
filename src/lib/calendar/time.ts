@@ -143,11 +143,6 @@ export function icalLocal(instant: number, timeZone: string) {
   return `${pad(p.y, 4)}${pad(p.m)}${pad(p.d)}T${pad(p.hour)}${pad(p.minute)}${pad(p.second)}`;
 }
 
-/** 'YYYYMMDDTHHMMSSZ' for an instant (iCalendar UTC). */
-export function icalUtc(instant: number) {
-  return new Date(instant).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-}
-
 /** Parse iCalendar date or date-time text. Returns a civil date or an instant. */
 export function parseIcalValue(
   value: string,
