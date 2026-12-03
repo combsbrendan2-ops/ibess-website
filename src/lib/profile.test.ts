@@ -13,6 +13,7 @@ import {
   standing,
 } from './profile';
 import { CLUB_NAMES } from './clubs';
+import { searchClubs } from './club-search';
 import type { DirectoryPerson } from './types';
 
 const NOW = new Date('2026-12-03');
@@ -220,4 +221,23 @@ test('bannerFields lists labels in field order', () => {
   assert.equal(bannerFields(['photo']), 'Photo');
   assert.equal(bannerFields(['majors', 'grad_year']), 'Graduation year and Major');
   assert.equal(bannerFields(['linkedin', 'photo', 'majors']), 'Photo, Major and LinkedIn');
+});
+
+test('searchClubs ranks exact, prefix, word and substring matches', () => {
+  const names = CLUB_NAMES;
+  const target = names.find((n) => /^Solar /.test(n)) ?? names[0];
+  const top = searchClubs(target.toLowerCase());
+  assert.equal(top[0], target);
+  const exact = names[5];
+  assert.equal(searchClubs(exact.toUpperCase())[0], exact);
+  assert.deepEqual(searchClubs('   '), []);
+  assert.equal(searchClubs('zzqxnotaclub'.repeat(3)).length, 0);
+  const excluded = searchClubs(target.toLowerCase(), [target]);
+  assert.ok(!excluded.includes(target));
+  assert.ok(searchClubs('michigan', [], 8).length <= 8);
+  const prefixes = searchClubs('michigan', [], 8);
+  const firstSubstringOnly = prefixes.findIndex((n) => !n.toLowerCase().startsWith('michigan'));
+  if (firstSubstringOnly >= 0) {
+    assert.ok(prefixes.slice(firstSubstringOnly).every((n) => !n.toLowerCase().startsWith('michigan')));
+  }
 });

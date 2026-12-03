@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, 
 import toast from 'react-hot-toast';
 import { XMarkIcon } from '@heroicons/react/20/solid';
 import { api } from '@/lib/api-client';
-import { CLUB_NAMES } from '@/lib/clubs';
+import { searchClubs } from '@/lib/club-search';
 import { FIELD_INTERESTS, LINKEDIN_RE, MAJORS, MAX_CLUBS, canonicalClub, checkPhotoUpload } from '@/lib/profile';
 import type { DirectoryPerson, Experience } from '@/lib/types';
 import { Panel, buttonClass, inputClass, labelClass } from '@/components/hub/ui';
@@ -190,6 +190,8 @@ export default function ProfileForm({
   const [saving, setSaving] = useState(false);
   const [clubText, setClubText] = useState('');
   const [clubError, setClubError] = useState('');
+  const [clubOpen, setClubOpen] = useState(false);
+  const [clubActive, setClubActive] = useState(-1);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -407,7 +409,24 @@ export default function ProfileForm({
   };
 
   const hasUpload = person.has_uploaded_photo;
-  const availableClubs = CLUB_NAMES.filter((c) => !draft.clubs.includes(c));
+  const clubMatches = useMemo(() => searchClubs(clubText, draft.clubs), [clubText, draft.clubs]);
+  const clubListId = `${fieldId('clubs')}-listbox`;
+  const clubOptionId = (i: number) => `${fieldId('clubs')}-option-${i}`;
+  const clubListShown = clubOpen && clubText.trim() !== '';
+  const clubActiveId = clubListShown && clubActive >= 0 && clubActive < clubMatches.length ? clubOptionId(clubActive) : undefined;
+
+  /** Add a club picked from the dropdown. */
+  const chooseClub = (name: string) => {
+    if (draft.clubs.length >= MAX_CLUBS) {
+      setClubError(`You can list up to ${MAX_CLUBS} clubs. Remove one to add another.`);
+      return;
+    }
+    edit({ clubs: [...draft.clubs, name] });
+    setClubText('');
+    setClubError('');
+    setClubOpen(false);
+    setClubActive(-1);
+  };
 
   return (
     <div
@@ -581,35 +600,82 @@ export default function ProfileForm({
           <label htmlFor={fieldId('clubs')} className={labelClass}>
             Add a club from the MaizePages list
           </label>
-          <div className="mt-1.5 flex gap-2">
-            <input
-              id={fieldId('clubs')}
-              value={clubText}
-              list="pf-club-options"
-              placeholder="Start typing, then pick a club from the list"
-              onChange={(e) => {
-                setClubText(e.target.value);
-                if (clubError) setClubError('');
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addClub();
-                }
-              }}
-              aria-invalid={!!clubError}
-              aria-describedby={clubError ? `${fieldId('clubs')}-error` : undefined}
-              className={`${inputClass} min-w-0 flex-1`}
-            />
+          <div className="relative mt-1.5 flex gap-2">
+            <div className="relative min-w-0 flex-1">
+              <input
+                id={fieldId('clubs')}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={clubListShown && clubMatches.length > 0}
+                aria-controls={clubListId}
+                aria-activedescendant={clubActiveId}
+                autoComplete="off"
+                value={clubText}
+                placeholder="Start typing, then pick a club from the list"
+                onChange={(e) => {
+                  setClubText(e.target.value);
+                  setClubOpen(true);
+                  setClubActive(0);
+                  if (clubError) setClubError('');
+                }}
+                onFocus={() => setClubOpen(true)}
+                onBlur={() => setClubOpen(false)}
+                onKeyDown={(e) => {
+                  const count = clubListShown ? clubMatches.length : 0;
+                  if (e.key === 'ArrowDown' && count > 0) {
+                    e.preventDefault();
+                    setClubActive((i) => (i + 1) % count);
+                  } else if (e.key === 'ArrowUp' && count > 0) {
+                    e.preventDefault();
+                    setClubActive((i) => (i <= 0 ? count - 1 : i - 1));
+                  } else if (e.key === 'Escape' && clubListShown) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setClubOpen(false);
+                    setClubActive(-1);
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (count > 0 && clubActive >= 0 && clubActive < count) chooseClub(clubMatches[clubActive]);
+                    else addClub();
+                  }
+                }}
+                aria-invalid={!!clubError || !!errors.clubs}
+                aria-describedby={clubError || errors.clubs ? `${fieldId('clubs')}-error` : undefined}
+                className={`${inputClass} w-full`}
+              />
+              {clubListShown && clubMatches.length > 0 && (
+                <ul
+                  id={clubListId}
+                  role="listbox"
+                  aria-label="Matching clubs"
+                  className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-rule bg-white py-1 shadow-md"
+                >
+                  {clubMatches.map((name, i) => (
+                    <li
+                      key={name}
+                      id={clubOptionId(i)}
+                      role="option"
+                      aria-selected={i === clubActive}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setClubActive(i)}
+                      onClick={() => chooseClub(name)}
+                      className={`cursor-pointer px-3 py-2 text-sm ${i === clubActive ? 'bg-mist text-ink' : 'text-graphite'}`}
+                    >
+                      {name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {clubListShown && clubMatches.length === 0 && (
+                <p role="status" className="absolute z-20 mt-1 w-full rounded-md border border-rule bg-white px-3 py-2 text-sm text-slate shadow-md">
+                  No clubs match. Try another word from the name.
+                </p>
+              )}
+            </div>
             <button type="button" className={buttonClass.secondary} onClick={addClub}>
               Add
             </button>
           </div>
-          <datalist id="pf-club-options">
-            {availableClubs.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
           <FieldError id={fieldId('clubs')} message={clubError || errors.clubs || ''} />
           {draft.clubs.length > 0 && (
             <ul aria-label={adminFields ? 'Clubs' : 'Your clubs'} className="mt-3 flex flex-wrap gap-2">
