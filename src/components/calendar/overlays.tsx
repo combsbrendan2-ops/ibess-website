@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 
 /** Keep keyboard focus inside `root` while it's open, and give it back on close. */
-function useFocusTrap(root: React.RefObject<HTMLElement | null>, onClose: () => void) {
+export function useFocusTrap(root: React.RefObject<HTMLElement | null>, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
 

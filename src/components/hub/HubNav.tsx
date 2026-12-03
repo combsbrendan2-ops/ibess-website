@@ -26,13 +26,13 @@ export default function HubNav({
   const memberItems: Item[] = [
     { href: '/hub', label: 'Overview' },
     { href: '/hub/calendar', label: 'Calendar' },
+    { href: '/hub/members', label: 'Members' },
     ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
     ...tabs.map((tab) => ({ href: `/hub/tabs/${tab.id}`, label: tab.title })),
   ];
 
   const adminItems: Item[] = [
     ...(can(permissions, 'applications.review') ? [{ href: '/hub/admin/applications', label: 'Applications' }] : []),
-    ...(can(permissions, 'roster.view') ? [{ href: '/hub/admin/roster', label: 'Cohort roster' }] : []),
     ...(can(permissions, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
     ...(can(permissions, 'calendar.manage') ? [{ href: '/hub/admin/calendar', label: 'Calendar sync' }] : []),
     ...(can(permissions, 'roles.manage') ? [{ href: '/hub/admin/roles', label: 'Roles' }] : []),

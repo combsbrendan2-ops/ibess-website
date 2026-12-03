@@ -139,7 +139,7 @@ export default async function HubOverview() {
                   <p className="text-sm text-slate">No applications are waiting.</p>
                 )}
                 {overview.roster && (
-                  <Link href="/hub/admin/roster" className={buttonClass.secondary}>
+                  <Link href="/hub/members" className={buttonClass.secondary}>
                     {can(user.permissions, 'roster.edit') || can(user.permissions, 'roles.assign')
                       ? 'Manage the roster'
                       : 'See the roster'}
