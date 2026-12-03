@@ -19,7 +19,7 @@ export function SignInAction({ className, label }: { className: string; label?: 
       className={className}
     >
       {!signedIn && !label && <FaGoogle aria-hidden className="shrink-0" />}
-      {signedIn ? 'Open the hub' : label ?? 'Sign in with Google'}
+      {signedIn ? 'Launch' : label ?? 'Sign in with Google'}
     </Link>
   );
 }

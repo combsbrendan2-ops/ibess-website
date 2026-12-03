@@ -199,11 +199,17 @@ export default function RosterManager({
     });
   }
 
+  // One line per person on wide screens; the columns line up with the header row
+  const cols = canAssign
+    ? 'md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_6rem_5.5rem_10rem]'
+    : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_6rem_5.5rem_10rem]';
+  const rowClass = `flex flex-wrap items-center gap-x-3 gap-y-1 px-4 md:grid md:gap-x-4 ${cols}`;
+
   const row = (person: Person, onRoster: boolean) => {
     const display = person.name || person.email;
     const personRoles = person.roleIds.map((id) => roleById.get(id)).filter((r): r is RoleWithCount => !!r);
     return (
-      <li key={person.email} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+      <li key={person.email} className={`${rowClass} py-2 text-sm hover:bg-mist/50`}>
         {canAssign && (
           <input
             type="checkbox"
@@ -213,25 +219,35 @@ export default function RosterManager({
             className="size-4 shrink-0 cursor-pointer accent-ink"
           />
         )}
-        <div className="min-w-0 flex-1 basis-56">
-          <p className="truncate font-medium text-ink">
-            {display}
-            {person.email === currentEmail && <span className="ml-2 text-sm font-normal text-slate">(you)</span>}
-          </p>
-          <p className="truncate text-sm text-slate">
-            {person.name ? person.email : ''}
-            {person.created_at && `${person.name ? ', ' : ''}added ${formatDate(person.created_at)}`}
-          </p>
-          {personRoles.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {personRoles.map((r) => (
-                <Badge key={r.id} tone={r.id === ADMIN_ROLE_ID ? 'cobalt' : 'neutral'}>{r.name}</Badge>
-              ))}
-            </div>
+        <p className="min-w-0 flex-1 truncate font-medium text-ink md:flex-none" title={person.name || undefined}>
+          {person.name || <span className="text-slate">No name</span>}
+          {person.email === currentEmail && <span className="ml-1.5 font-normal text-slate">(you)</span>}
+        </p>
+        <p className="w-full min-w-0 truncate text-slate md:w-auto" title={person.email}>
+          {person.email}
+        </p>
+        <div className={`min-w-0 flex-wrap gap-1 ${personRoles.length > 0 ? 'flex' : 'hidden md:flex'}`}>
+          {personRoles.length > 0 ? (
+            personRoles.map((r) => (
+              <Badge key={r.id} size="sm" tone={r.id === ADMIN_ROLE_ID ? 'cobalt' : 'neutral'}>
+                {r.name}
+              </Badge>
+            ))
+          ) : (
+            <span className="text-slate/70">—</span>
           )}
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {person.signedIn ? <Badge tone="ledger">Signed in</Badge> : <Badge>Not yet</Badge>}
+        <p className="whitespace-nowrap text-slate">
+          {person.created_at ? formatDate(person.created_at) : <span className="text-slate/70">—</span>}
+        </p>
+        <p className={`flex items-center gap-1.5 whitespace-nowrap ${person.signedIn ? 'text-ledger' : 'text-slate'}`}>
+          <span
+            aria-hidden
+            className={`size-1.5 rounded-full ${person.signedIn ? 'bg-ledger' : 'bg-slate/40'}`}
+          />
+          {person.signedIn ? 'Signed in' : 'Not yet'}
+        </p>
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5">
           {canAssign && (
             <RolePicker
               person={person}
@@ -256,7 +272,7 @@ export default function RosterManager({
               type="button"
               onClick={() => remove(person as RosterEntry)}
               disabled={removing !== null}
-              className={buttonClass.quiet}
+              className={`${buttonClass.quiet} whitespace-nowrap px-2 py-1`}
               aria-label={`Remove ${display} from the roster`}
             >
               {removing === person.email ? 'Removing…' : 'Remove'}
@@ -267,20 +283,43 @@ export default function RosterManager({
     );
   };
 
+  const headerRow = (withSelectAll: boolean) => (
+    <li className={`${rowClass} hidden border-b border-rule py-2 text-xs font-medium uppercase tracking-wide text-slate md:grid`}>
+      {canAssign &&
+        (withSelectAll ? (
+          <input
+            type="checkbox"
+            checked={allVisibleSelected}
+            onChange={toggleAllVisible}
+            aria-label={`Select all ${visibleEmails.length} shown`}
+            className="size-4 cursor-pointer accent-ink"
+          />
+        ) : (
+          <span />
+        ))}
+      <span>Name</span>
+      <span>Email</span>
+      <span>Roles</span>
+      <span>Added</span>
+      <span>Status</span>
+      <span className="sr-only">Actions</span>
+    </li>
+  );
+
   const roster = data?.roster;
 
   return (
-    <div className={canEdit ? 'grid gap-8 2xl:grid-cols-[minmax(0,1fr)_340px]' : 'space-y-8'}>
-      <section aria-labelledby="roster-heading" className="order-2 min-w-0 space-y-4 2xl:order-1">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div className="flex flex-col gap-8">
+      <section aria-labelledby="roster-heading" className="order-2 min-w-0 space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="roster-heading" className="whitespace-nowrap text-lg font-semibold text-ink">
               {roster ? `${roster.length} in the cohort` : 'The cohort'}
             </h2>
             {roster && roster.length > 0 && <p className="text-sm text-slate">{signedInCount} have signed in</p>}
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="sm:w-52">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <label className="sm:w-48">
               <span className="sr-only">Show people with role</span>
               <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={inputClass}>
                 <option value={ALL}>Everyone</option>
@@ -291,7 +330,7 @@ export default function RosterManager({
                 ))}
               </select>
             </label>
-            <label className="sm:w-60">
+            <label className="sm:w-64">
               <span className="sr-only">Search the roster</span>
               <input
                 type="search"
@@ -345,7 +384,7 @@ export default function RosterManager({
         ) : (
           <>
             {canAssign && visibleEmails.length > 0 && (
-              <label className="flex items-center gap-2 px-1 text-sm text-slate">
+              <label className="flex items-center gap-2 px-1 text-sm text-slate md:hidden">
                 <input
                   type="checkbox"
                   checked={allVisibleSelected}
@@ -357,8 +396,9 @@ export default function RosterManager({
             )}
             <Panel className="overflow-visible">
               <ul className="divide-y divide-rule">
+                {headerRow(true)}
                 {visibleRoster.map((p) => row(p, true))}
-                {visibleRoster.length === 0 && <li className="px-5 py-8 text-slate">No one on the roster matches.</li>}
+                {visibleRoster.length === 0 && <li className="px-4 py-8 text-slate">No one on the roster matches.</li>}
               </ul>
             </Panel>
 
@@ -372,7 +412,10 @@ export default function RosterManager({
                   </p>
                 </div>
                 <Panel className="overflow-visible">
-                  <ul className="divide-y divide-rule">{visibleOthers.map((p) => row(p, false))}</ul>
+                  <ul className="divide-y divide-rule">
+                    {headerRow(false)}
+                    {visibleOthers.map((p) => row(p, false))}
+                  </ul>
                 </Panel>
               </section>
             )}
@@ -381,12 +424,12 @@ export default function RosterManager({
       </section>
 
       {canEdit && (
-        <form onSubmit={handleAdd} className="order-1 2xl:sticky 2xl:top-24 2xl:order-2 2xl:self-start">
+        <form onSubmit={handleAdd} className="order-1">
           <Panel className="space-y-4 p-6">
             <h2 className="text-lg font-semibold text-ink">Add people</h2>
             <div
               className={`grid gap-4 ${
-                canAssign && assignable.length > 0 ? 'sm:grid-cols-[minmax(0,1fr)_200px] 2xl:grid-cols-1' : ''
+                canAssign && assignable.length > 0 ? 'sm:grid-cols-[minmax(0,1fr)_220px]' : ''
               }`}
             >
             <div>
@@ -493,7 +536,7 @@ function RolePicker({
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="true"
-        className={buttonClass.quiet}
+        className={`${buttonClass.quiet} whitespace-nowrap px-2 py-1`}
       >
         Edit roles
       </button>
