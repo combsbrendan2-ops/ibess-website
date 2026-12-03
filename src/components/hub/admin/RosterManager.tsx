@@ -3,15 +3,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api-client';
 import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, can, canAssignRole, type Permission, type RoleWithCount } from '@/lib/roles';
+import { GRADE_LEVELS } from '@/lib/roster';
 import type { OffRosterPerson, RosterEntry } from '@/lib/types';
-import { PlusIcon, TrashIcon } from '@heroicons/react/20/solid';
+import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/20/solid';
 import { Badge, Notice, Panel, buttonClass, formatDate, inputClass, labelClass } from '../ui';
 
 type RosterData = { roster: RosterEntry[]; others: OffRosterPerson[] };
 type AddResult = RosterData & { added: number; updated: number; skipped: string[] };
-type Person = { email: string; name: string; signedIn: boolean; roleIds: string[]; created_at?: string };
+type Person = { email: string; name: string; signedIn: boolean; roleIds: string[]; created_at?: string; grade_level?: string | null };
 
 const ALL = '';
+const NO_GRADE = '';
 
 /** Toolbar controls: one height and text size for the filter, search and button */
 const control = `${inputClass.replace('py-2.5', 'py-0')} h-10 text-sm`;
@@ -40,6 +42,9 @@ export default function RosterManager({
   const [bulkRole, setBulkRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<{ email: string; name: string; grade: string } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   const load = useCallback(async () => {
@@ -135,6 +140,31 @@ export default function RosterManager({
     }
   }
 
+  function startEdit(person: Person) {
+    setEditError(null);
+    setEditing({ email: person.email, name: person.name, grade: person.grade_level ?? NO_GRADE });
+  }
+
+  async function saveEdit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editing) return;
+    setSavingEdit(true);
+    setEditError(null);
+    try {
+      const result = await api<RosterData>(`/api/admin/roster?email=${encodeURIComponent(editing.email)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: editing.name, grade_level: editing.grade || null }),
+      });
+      setData(result);
+      setEditing(null);
+      toast.success('Saved');
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function remove(entry: RosterEntry) {
     const self = entry.email === currentEmail;
     const keepsRoles = entry.roleIds.length > 0;
@@ -204,11 +234,63 @@ export default function RosterManager({
 
   // One line per person on wide screens; the columns line up with the header row
   const cols = canAssign
-    ? 'md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_6rem_5.5rem_7rem]'
-    : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_6rem_5.5rem_7rem]';
+    ? 'md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1.3fr)_7rem_minmax(0,1fr)_6rem_5.5rem_7rem]'
+    : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_7rem_minmax(0,1fr)_6rem_5.5rem_7rem]';
   const rowClass = `flex flex-wrap items-center gap-x-3 gap-y-1 px-4 md:grid md:gap-x-4 ${cols}`;
 
+  const editRow = (person: Person) => {
+    if (!editing) return null;
+    return (
+      <li key={`edit-${person.email}`} className="px-4 py-4 hover:bg-transparent">
+        <form onSubmit={saveEdit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto]">
+          <label className="min-w-0 space-y-1.5">
+            <span className={labelClass}>Name</span>
+            <input
+              type="text"
+              value={editing.name}
+              onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+              maxLength={80}
+              autoFocus
+              className={`${inputClass} py-2 text-sm`}
+            />
+          </label>
+          <div className="min-w-0 space-y-1.5">
+            <span className={labelClass}>Email</span>
+            <p className="truncate py-2 text-sm text-slate" title="Emails can’t be changed. Remove and re-add the person instead.">
+              {person.email}
+            </p>
+          </div>
+          <label className="space-y-1.5">
+            <span className={labelClass}>Grade level</span>
+            <select
+              value={editing.grade}
+              onChange={(e) => setEditing({ ...editing, grade: e.target.value })}
+              className={`${inputClass} py-2 text-sm`}
+            >
+              <option value={NO_GRADE}>Not set</option>
+              {GRADE_LEVELS.map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-end gap-2">
+            <button type="submit" disabled={savingEdit} className={buttonClass.primary}>
+              {savingEdit ? 'Saving…' : 'Save'}
+            </button>
+            <button type="button" onClick={() => setEditing(null)} disabled={savingEdit} className={buttonClass.quiet}>
+              Cancel
+            </button>
+          </div>
+          {editError && (
+            <p role="alert" className="text-sm text-alert sm:col-span-2 lg:col-span-4">{editError}</p>
+          )}
+        </form>
+      </li>
+    );
+  };
+
   const row = (person: Person, onRoster: boolean) => {
+    if (editing?.email === person.email && onRoster) return editRow(person);
     const display = person.name || person.email;
     const personRoles = person.roleIds.map((id) => roleById.get(id)).filter((r): r is RoleWithCount => !!r);
     return (
@@ -228,6 +310,9 @@ export default function RosterManager({
         </p>
         <p className="w-full min-w-0 truncate text-slate md:w-auto" title={person.email}>
           {person.email}
+        </p>
+        <p className="whitespace-nowrap text-slate">
+          {person.grade_level ?? <span className="text-slate/70">—</span>}
         </p>
         <div className={`min-w-0 flex-wrap gap-1 ${personRoles.length > 0 ? 'flex' : 'hidden md:flex'}`}>
           {personRoles.length > 0 ? (
@@ -273,6 +358,18 @@ export default function RosterManager({
           {canEdit && onRoster && (
             <button
               type="button"
+              onClick={() => startEdit(person)}
+              disabled={editing !== null || removing !== null}
+              className="inline-flex size-8 items-center justify-center rounded-md text-slate transition-colors hover:bg-mist hover:text-ink disabled:opacity-50"
+              aria-label={`Edit ${display}`}
+              title="Edit name or grade level"
+            >
+              <PencilIcon aria-hidden className="size-4" />
+            </button>
+          )}
+          {canEdit && onRoster && (
+            <button
+              type="button"
               onClick={() => remove(person as RosterEntry)}
               disabled={removing !== null}
               className="inline-flex size-8 items-center justify-center rounded-md text-slate transition-colors hover:bg-alert-soft hover:text-alert disabled:opacity-50"
@@ -307,6 +404,7 @@ export default function RosterManager({
         ))}
       <span>Name</span>
       <span>Email</span>
+      <span>Grade</span>
       <span>Roles</span>
       <span>Added</span>
       <span>Status</span>

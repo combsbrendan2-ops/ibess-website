@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
 import { badRequest, forbidden, requireUser, serverError } from '@/lib/session';
-import { parseRosterText } from '@/lib/roster';
+import { cleanRosterEdit, parseRosterText } from '@/lib/roster';
 import { audit } from '@/lib/audit';
 import { listRoles, loadAssignments } from '@/lib/access';
 import { MEMBER_ROLE_ID, canAssignRole } from '@/lib/roles';
@@ -16,7 +16,10 @@ const MAX_ENTRIES = 500;
 async function listRoster(): Promise<{ roster: RosterEntry[]; others: OffRosterPerson[] }> {
   const supabase = getSupabase();
   const [rosterRes, assignments] = await Promise.all([
-    supabase.from('roster').select('email, name, added_by, created_at').order('name', { ascending: true }),
+    supabase
+      .from('roster')
+      .select('email, name, grade_level, added_by, created_at')
+      .order('name', { ascending: true }),
     loadAssignments(undefined, supabase),
   ]);
   if (rosterRes.error) throw rosterRes.error;
@@ -131,6 +134,47 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ ...(await listRoster()), added, updated: entries.length - added, skipped });
+  } catch (error) {
+    return serverError(error);
+  }
+}
+
+/**
+ * Change one person's name and/or grade level. Email can't change here.
+ * Body: { name?: string, grade_level?: GradeLevel | null }
+ */
+export async function PATCH(request: Request) {
+  const guard = await requireUser('roster.edit');
+  if (guard.response) return guard.response;
+  const { user } = guard;
+
+  const email = (new URL(request.url).searchParams.get('email') ?? '').toLowerCase();
+  if (!email) return badRequest('Choose someone to edit.');
+
+  const body = await request.json().catch(() => ({}));
+  const clean = cleanRosterEdit(body && typeof body === 'object' ? body : {});
+  if ('error' in clean) return badRequest(clean.error);
+  if (Object.keys(clean).length === 0) return badRequest('Change a name or grade level first.');
+
+  try {
+    const supabase = getSupabase();
+    const { data: current, error: findError } = await supabase
+      .from('roster')
+      .select('email, name, grade_level')
+      .eq('email', email)
+      .maybeSingle();
+    if (findError) throw findError;
+    if (!current) return NextResponse.json({ error: 'That person is no longer on the roster.' }, { status: 404 });
+
+    const { error } = await supabase.from('roster').update(clean).eq('email', email);
+    if (error) throw error;
+
+    const changed = Object.fromEntries(
+      Object.keys(clean).map((key) => [key, { from: current[key as keyof typeof current], to: clean[key as keyof typeof clean] }])
+    );
+    await audit(user.email, 'roster.updated', 'roster', email, { changed });
+
+    return NextResponse.json(await listRoster());
   } catch (error) {
     return serverError(error);
   }

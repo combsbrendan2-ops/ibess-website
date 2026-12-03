@@ -33,6 +33,11 @@ create table if not exists roster (
   created_at  timestamptz not null default now()
 );
 
+-- Grade level (class standing), set by board members on the roster page.
+-- Added separately so databases created before it existed pick it up on re-run.
+alter table roster add column if not exists grade_level text
+  check (grade_level in ('Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate'));
+
 -- ---------------------------------------------------------------------------
 -- Roles and who holds them
 --
