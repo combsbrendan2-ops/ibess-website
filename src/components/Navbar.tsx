@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+import { playHubEntrance } from "./landing/hub-entrance";
 
 const quiet =
   "rounded-md px-3 py-2 text-sm font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white";
@@ -26,7 +27,7 @@ export default function Navbar() {
           ) : session ? (
             <>
               {!inHub && (
-                <Link href="/hub" className={solid}>
+                <Link href="/hub" onClick={playHubEntrance} className={solid}>
                   Member hub
                 </Link>
               )}
