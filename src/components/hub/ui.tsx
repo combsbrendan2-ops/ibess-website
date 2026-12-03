@@ -24,9 +24,18 @@ const toneClass: Record<Tone, string> = {
   alert: 'bg-alert-soft text-alert',
 };
 
-export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+export function Badge({
+  tone = 'neutral',
+  size = 'md',
+  children,
+}: {
+  tone?: Tone;
+  size?: 'sm' | 'md';
+  children: ReactNode;
+}) {
+  const sizeClass = size === 'sm' ? 'px-2 py-px text-xs' : 'px-2.5 py-0.5 text-sm';
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium ${toneClass[tone]}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full font-medium ${sizeClass} ${toneClass[tone]}`}>
       {children}
     </span>
   );
