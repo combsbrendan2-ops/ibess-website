@@ -1,0 +1,74 @@
+// Shapes shared between API routes and client components.
+import type { UserRole } from '@/types/next-auth';
+
+export type RosterEntry = {
+  email: string;
+  name: string;
+  added_by: string | null;
+  created_at: string;
+  /** Has this person signed in at least once? */
+  signedIn: boolean;
+};
+
+export type HubUser = {
+  id: string;
+  email: string;
+  name: string;
+  image: string | null;
+  /** Stored roles only (EXEC/ADMIN); membership comes from the roster */
+  roles: UserRole[];
+  onRoster: boolean;
+  created_at: string;
+};
+
+export type ElectionStatus = 'draft' | 'applications_open' | 'voting_open' | 'closed';
+
+export const ELECTION_STATUS_LABELS: Record<ElectionStatus, string> = {
+  draft: 'Draft',
+  applications_open: 'Taking candidates',
+  voting_open: 'Voting open',
+  closed: 'Closed',
+};
+
+export type CandidacyStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+export const CANDIDACY_STATUS_LABELS: Record<CandidacyStatus, string> = {
+  pending: 'Awaiting approval',
+  approved: 'On the ballot',
+  rejected: 'Not approved',
+  withdrawn: 'Withdrawn',
+};
+
+export type Candidate = {
+  id: string;
+  position_id: string;
+  applicant_email: string;
+  applicant_name: string;
+  statement: string;
+  status: CandidacyStatus;
+  votes?: number;
+};
+
+export type Position = {
+  id: string;
+  title: string;
+  description: string;
+  sort_order: number;
+  candidates: Candidate[];
+  /** Candidate id this viewer voted for, if any */
+  myVote?: string | null;
+  /** This viewer's own candidacy for the position, if any */
+  myCandidacy?: Candidate | null;
+  totalVotes?: number;
+};
+
+export type Election = {
+  id: string;
+  title: string;
+  description: string;
+  status: ElectionStatus;
+  created_at: string;
+  positions: Position[];
+  /** Whether vote counts are included in this response */
+  showResults: boolean;
+};

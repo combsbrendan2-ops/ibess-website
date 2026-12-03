@@ -1,33 +1,46 @@
 'use client';
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 
-const buttonClass =
-  "rounded-md border border-white/40 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-black";
+const quiet =
+  "rounded-md px-3 py-2 text-sm font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white";
+const solid =
+  "rounded-md bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-white/85";
 
 export default function Navbar() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const pathname = usePathname();
+  const inHub = pathname?.startsWith("/hub");
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-black text-white">
-      <nav className="flex items-center justify-end gap-3 px-6 py-4">
-        <Link href="/" className={buttonClass}>
-          Home
+    <header className="sticky top-0 z-50 bg-ink text-white">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <Link href="/" className="font-wide text-xl font-extrabold tracking-tight" aria-label="IBESS home">
+          IBESS
         </Link>
-        {session ? (
-          <button
-            type="button"
-            onClick={() => signOut({ callbackUrl: "/" })}
-            className={buttonClass}
-          >
-            Sign Out
-          </button>
-        ) : (
-          <Link href="/auth/signin" className={buttonClass}>
-            Member Login
-          </Link>
-        )}
-      </nav>
+
+        <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
+          {status === "loading" ? (
+            <span className="block h-9 w-28" aria-hidden />
+          ) : session ? (
+            <>
+              {!inHub && (
+                <Link href="/hub" className={solid}>
+                  Member hub
+                </Link>
+              )}
+              <button type="button" onClick={() => signOut({ callbackUrl: "/" })} className={quiet}>
+                Sign out
+              </button>
+            </>
+          ) : (
+            <Link href="/auth/signin?callbackUrl=/hub" className={solid}>
+              Member login
+            </Link>
+          )}
+        </nav>
+      </div>
     </header>
   );
 }

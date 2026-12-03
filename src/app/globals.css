@@ -1,1 +1,88 @@
 @import "tailwindcss";
+
+/*
+ * IBESS tokens
+ * Two disciplines, two colours: ledger green for business, cobalt for
+ * engineering. Black is reserved for the header and primary actions.
+ */
+@theme {
+  --color-ink: #000000;
+  --color-graphite: #1c1e22;
+  --color-slate: #565b63;
+  --color-paper: #f3f4f1;
+  --color-panel: #ffffff;
+  --color-rule: #d6d9d3;
+  --color-mist: #e7e9e4;
+  --color-cobalt: #2a3fd6;
+  --color-cobalt-soft: #e7eafb;
+  --color-ledger: #0e7c5a;
+  --color-ledger-soft: #e1f1ea;
+  --color-alert: #b42318;
+  --color-alert-soft: #fdecea;
+  --color-amber: #8a5a00;
+  --color-amber-soft: #fbf1dc;
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-graphite);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-cobalt);
+  outline-offset: 2px;
+}
+
+/* Archivo's width axis carries the display voice */
+.font-wide {
+  font-stretch: 125%;
+}
+
+.font-condensed {
+  font-stretch: 80%;
+}
+
+/* Hero drawing: the one orchestrated motion on the page */
+@keyframes ibess-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ibess-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+.draw {
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: var(--len);
+  animation: ibess-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.appear {
+  opacity: 0;
+  animation: ibess-appear 0.6s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .draw {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .appear {
+    opacity: 1;
+    animation: none;
+  }
+}

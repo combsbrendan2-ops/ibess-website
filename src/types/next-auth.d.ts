@@ -1,25 +1,12 @@
-import NextAuth from 'next-auth';
+import 'next-auth';
 
-export type UserRole = 
-  | 'USER' 
-  | 'ADMIN' 
-  | 'PROJECT_TEAM_MEMBER' 
-  | 'GENERAL_MEMBER' 
-  | 'ROUND1' 
-  | 'ROUND2' 
-  | 'SPECIAL_PRIVS'
-  | 'PRESIDENT'
-  | 'VP_EXTERNAL'
-  | 'VP_OPERATIONS'
-  | 'VP_EDUCATION'
-  | 'VP_MARKETING'
-  | 'VP_CONFERENCES'
-  | 'VP_FINANCE'
-  | 'VP_COMMUNITY'
-  | 'VP_SPONSORSHIPS'
-  | 'VP_RECRUITMENT'
-  | 'VP_TECHNOLOGY'
-  | 'ADVISOR';
+/**
+ * USER   - signed in, but not on the cohort roster (no hub access)
+ * MEMBER - on the cohort roster (derived from the roster table, never stored)
+ * EXEC   - executive board (can also manage the roster)
+ * ADMIN  - full access, including permissions and elections
+ */
+export type UserRole = 'USER' | 'MEMBER' | 'EXEC' | 'ADMIN';
 
 declare module 'next-auth' {
   interface Session {
@@ -45,4 +32,4 @@ declare module 'next-auth/jwt' {
     accessToken?: string;
     isDevUser?: boolean;
   }
-} 
+}

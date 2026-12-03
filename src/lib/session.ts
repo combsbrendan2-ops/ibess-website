@@ -1,0 +1,50 @@
+import { getServerSession } from 'next-auth';
+import { NextResponse } from 'next/server';
+import { authOptions } from './auth';
+import { can, type Permission } from './roles';
+import type { UserRole } from '@/types/next-auth';
+
+export type CurrentUser = {
+  email: string;
+  name: string;
+  image: string | null;
+  roles: UserRole[];
+};
+
+/** The signed-in user for server components and route handlers, or null. */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email;
+  if (!email) return null;
+  return {
+    email: email.toLowerCase(),
+    name: session.user.name ?? '',
+    image: session.user.image ?? null,
+    roles: session.user.roles?.length ? session.user.roles : ['USER'],
+  };
+}
+
+type Guard = { user: CurrentUser; response?: undefined } | { user?: undefined; response: NextResponse };
+
+/** For route handlers: returns the user, or a 401/403 response to send back. */
+export async function requireUser(permission?: Permission): Promise<Guard> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { response: NextResponse.json({ error: 'Sign in to continue.' }, { status: 401 }) };
+  }
+  if (permission && !can(user.roles, permission)) {
+    return {
+      response: NextResponse.json({ error: 'Your role does not allow this action.' }, { status: 403 }),
+    };
+  }
+  return { user };
+}
+
+export function badRequest(message: string) {
+  return NextResponse.json({ error: message }, { status: 400 });
+}
+
+export function serverError(error: unknown) {
+  console.error(error);
+  return NextResponse.json({ error: 'Something went wrong on the server. Try again.' }, { status: 500 });
+}

@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
-import Navbar from "../components/Navbar";
+import Navbar from "@/components/Navbar";
 import Providers from "@/components/Providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const archivo = Archivo({
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "",
+  title: {
+    default: "IBESS | Integrated Business and Engineering Student Society",
+    template: "%s | IBESS",
+  },
+  description:
+    "IBESS is a student society for people who want to understand both how a product works and why it should exist.",
 };
 
 export default function RootLayout({
@@ -24,11 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        suppressHydrationWarning
-        className={`${geistSans.variable} ${geistMono.variable} font-sans bg-white text-black`}
-      >
+    <html lang="en" className={archivo.variable} suppressHydrationWarning>
+      <body suppressHydrationWarning className="min-h-screen font-sans">
         <Providers>
           <Navbar />
           {children}

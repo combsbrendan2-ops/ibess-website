@@ -1,148 +1,103 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { UserRole } from '@/types/next-auth';
+import type { UserRole } from '@/types/next-auth';
 
 /**
- * All available user roles in the system
+ * USER   - signed in, but not on the cohort roster (no hub access)
+ * MEMBER - on the cohort roster. Never stored: derived from the roster table.
+ * EXEC   - executive board (stored on the user)
+ * ADMIN  - full access (stored on the user)
  */
-export const USER_ROLES: UserRole[] = [
-  'USER',
-  'ADMIN', 
-  'PROJECT_TEAM_MEMBER',
-  'GENERAL_MEMBER',
-  'ROUND1',
-  'ROUND2',
-  'SPECIAL_PRIVS',
-  'PRESIDENT',
-  'VP_EXTERNAL',
-  'VP_OPERATIONS',
-  'VP_EDUCATION',
-  'VP_MARKETING',
-  'VP_CONFERENCES',
-  'VP_FINANCE',
-  'VP_COMMUNITY',
-  'VP_SPONSORSHIPS',
-  'VP_RECRUITMENT',
-  'VP_TECHNOLOGY',
-  'ADVISOR'
-];
+export const USER_ROLES: UserRole[] = ['USER', 'MEMBER', 'EXEC', 'ADMIN'];
 
-/**
- * Check if a user has a specific role
- */
-export function hasRole(userRoles: UserRole[], requiredRole: UserRole): boolean {
-  return userRoles.includes(requiredRole);
+/** Roles an admin can grant by hand. MEMBER comes from the roster instead. */
+export const ASSIGNABLE_ROLES: UserRole[] = ['EXEC', 'ADMIN'];
+
+export const ROLE_INFO: Record<UserRole, { label: string; description: string }> = {
+  USER: {
+    label: 'Not on roster',
+    description: 'Signed in, but not on the cohort roster. Can’t open the hub.',
+  },
+  MEMBER: {
+    label: 'Cohort member',
+    description: 'On the cohort roster. Full member access.',
+  },
+  EXEC: {
+    label: 'Executive board',
+    description: 'Board member. Can also manage the cohort roster.',
+  },
+  ADMIN: {
+    label: 'Admin',
+    description: 'Full access, including permissions and elections.',
+  },
+};
+
+export type Permission =
+  | 'hub.access'
+  | 'elections.participate'
+  | 'roster.manage'
+  | 'elections.manage'
+  | 'permissions.manage';
+
+export const PERMISSIONS: Record<Permission, { label: string; description: string; roles: UserRole[] }> = {
+  'hub.access': {
+    label: 'Open the member hub',
+    description: 'Sign in and see everything members can see.',
+    roles: ['MEMBER', 'EXEC', 'ADMIN'],
+  },
+  'elections.participate': {
+    label: 'Run and vote in elections',
+    description: 'Apply for a board position and cast a ballot.',
+    roles: ['MEMBER', 'EXEC', 'ADMIN'],
+  },
+  'roster.manage': {
+    label: 'Manage the cohort roster',
+    description: 'Add or remove the emails that can sign in.',
+    roles: ['EXEC', 'ADMIN'],
+  },
+  'elections.manage': {
+    label: 'Run elections',
+    description: 'Create elections, approve candidates, open and close voting.',
+    roles: ['ADMIN'],
+  },
+  'permissions.manage': {
+    label: 'Manage permissions',
+    description: 'Make people executive board members or admins.',
+    roles: ['ADMIN'],
+  },
+};
+
+export function can(roles: readonly string[] | null | undefined, permission: Permission): boolean {
+  if (!roles) return false;
+  return PERMISSIONS[permission].roles.some((role) => roles.includes(role));
 }
 
-/**
- * Check if a user has any of the specified roles
- */
-export function hasAnyRole(userRoles: UserRole[], requiredRoles: UserRole[]): boolean {
-  return requiredRoles.some(role => userRoles.includes(role));
+export function isAdmin(roles: readonly string[] | null | undefined): boolean {
+  return !!roles?.includes('ADMIN');
 }
 
-/**
- * Check if a user has admin privileges
- */
-export function isAdmin(userRoles: UserRole[]): boolean {
-  return userRoles.includes('ADMIN');
+export function isMember(roles: readonly string[] | null | undefined): boolean {
+  return can(roles, 'elections.participate');
 }
 
-/**
- * Roles that should appear on the team page
- */
-export const EXEC_ROLES: UserRole[] = [
-  'PRESIDENT',
-  'VP_EXTERNAL',
-  'VP_OPERATIONS',
-  'VP_EDUCATION',
-  'VP_MARKETING',
-  'VP_CONFERENCES',
-  'VP_FINANCE',
-  'VP_COMMUNITY',
-  'VP_SPONSORSHIPS',
-  'VP_RECRUITMENT',
-  'VP_TECHNOLOGY',
-  'ADVISOR'
-];
-
-/**
- * Check if a user is an executive board member
- */
-export function isExecutiveBoard(userRoles: UserRole[]): boolean {
-  return hasAnyRole(userRoles, EXEC_ROLES);
+/** Keep only known roles, always include USER, and drop duplicates. */
+export function validateRoles(roles: unknown): UserRole[] {
+  const list = Array.isArray(roles) ? roles : [];
+  return USER_ROLES.filter((role) => role === 'USER' || list.includes(role));
 }
 
-/**
- * Check if a user has admin or executive board privileges
- */
-export function hasAdminOrExecAccess(userRoles: UserRole[]): boolean {
-  return isAdmin(userRoles) || isExecutiveBoard(userRoles);
+/** Roles that may be saved on a user row (MEMBER is never stored). */
+export function storableRoles(roles: unknown): UserRole[] {
+  return validateRoles(roles).filter((role) => role !== 'MEMBER');
 }
 
-/**
- * Check if a user is allowed to register for an event based on role requirements
- */
-export function canRegisterForEvent(userRoles: UserRole[], requiredRolesAny: UserRole[]): boolean {
-  // If no role requirements, anyone can register
-  if (!requiredRolesAny || requiredRolesAny.length === 0) {
-    return true;
-  }
-  
-  // Check if user has any of the required roles
-  return hasAnyRole(userRoles, requiredRolesAny);
-}
-
-/**
- * Get a user-friendly display name for a role
- */
-export function getRoleDisplayName(role: UserRole): string {
-  const roleNames: Record<UserRole, string> = {
-    'USER': 'User',
-    'ADMIN': 'Administrator',
-    'PROJECT_TEAM_MEMBER': 'Project Team Member',
-    'GENERAL_MEMBER': 'General Member',
-    'ROUND1': 'Round 1 Member',
-    'ROUND2': 'Round 2 Member',
-    'SPECIAL_PRIVS': 'Special Privileges',
-    'PRESIDENT': 'President',
-    'VP_EXTERNAL': 'VP External Affairs',
-    'VP_OPERATIONS': 'VP Operations',
-    'VP_EDUCATION': 'VP Education',
-    'VP_MARKETING': 'VP Marketing',
-    'VP_CONFERENCES': 'VP Conferences',
-    'VP_FINANCE': 'VP Finance',
-    'VP_COMMUNITY': 'VP Community Engagement',
-    'VP_SPONSORSHIPS': 'VP Sponsorships',
-    'VP_RECRUITMENT': 'VP Recruitment',
-    'VP_TECHNOLOGY': 'VP Technology',
-    'ADVISOR': 'Advisor'
-  };
-  
-  return roleNames[role] || role;
-}
-
-/**
- * Validate that all roles in the array are valid
- */
-export function validateRoles(roles: string[]): UserRole[] {
-  return roles.filter(role => USER_ROLES.includes(role as UserRole)) as UserRole[];
-}
-
-/**
- * Check if removing a role from a user would leave no admins
- * This requires checking the database for other admin users
- */
+/** True if saving `newRoles` for `userEmail` would leave nobody with ADMIN. */
 export async function wouldRemoveLastAdmin(
   userEmail: string,
   newRoles: UserRole[],
   supabase: SupabaseClient
 ): Promise<boolean> {
-  // If the new roles still include ADMIN, no problem
-  if (newRoles.includes('ADMIN')) {
-    return false;
-  }
+  if (newRoles.includes('ADMIN')) return false;
 
-  // Check if there are other admin users
   const { count, error } = await supabase
     .from('users')
     .select('id', { count: 'exact', head: true })
@@ -152,12 +107,3 @@ export async function wouldRemoveLastAdmin(
 
   return (count ?? 0) === 0;
 }
-
-/**
- * Check if a user has access to the member dashboard.
- * Requires either PROJECT_TEAM_MEMBER or ADMIN role.
- */
-export function canAccessMemberDashboard(userRoles?: UserRole[] | string[] | null): boolean {
-  if (!userRoles || !Array.isArray(userRoles)) return false;
-  return userRoles.includes('PROJECT_TEAM_MEMBER') || userRoles.includes('ADMIN');
-}
