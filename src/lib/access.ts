@@ -13,7 +13,7 @@ import {
   type RoleWithCount,
 } from './roles';
 
-const ROLE_COLUMNS = 'id, name, description, permissions, is_system, sort_order';
+const ROLE_COLUMNS = 'id, name, description, permissions, is_system, sort_order, team_id, team_base';
 
 function toRole(row: Record<string, unknown>): Role {
   return {
@@ -23,6 +23,8 @@ function toRole(row: Record<string, unknown>): Role {
     permissions: normalizePermissions(row.permissions),
     is_system: !!row.is_system,
     sort_order: Number(row.sort_order ?? 100),
+    team_id: row.team_id ? String(row.team_id) : null,
+    team_base: !!row.team_base,
   };
 }
 

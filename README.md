@@ -11,6 +11,7 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
   - **Members** (`/hub/members`): the cohort directory with photos, majors, clubs and experience, plus search and filters. Members can hide their email or LinkedIn from other members. Hidden profiles, roles and sign-in status are only shown to people who can see the roster.
   - **My profile** (`/hub/profile`): edit your own photo, major, clubs, experience, field interests and LinkedIn. You can set your class year only while it is blank; after that, ask a board member to change it. Names come from Google sign-in and aren't edited here.
   - Board elections: run for a position and vote
+  - **Teams** (`/hub/teams`): groups like the Finance Team or Consulting Team. Members see their teams and can **find a time to meet**: pick a date range, meeting length and daily hours, and the hub compares the connected Google Calendars of the people you choose, listing windows when everyone is free (and the closest options when nobody's perfect).
   - Custom tabs (`/hub/tabs/[id]`): announcements and links the board posts, shown to the roles chosen for each tab
 - **Calendar** (`/hub/calendar`, a section of the hub; the overview's Calendar panel links to it): day, week, month and schedule views that work like Google Calendar. Editors click or drag on the grid to create an event, drag events to move them, drag their bottom edge to change the length, and use the full editor for location, description, color and repeats (including “this event / this and following / all events”). Keyboard shortcuts match Google Calendar (`C`, `T`, `D`/`W`/`M`/`A`, `J`/`K`, `E`, `Delete`, `?`). Members see everything and can add any event to their own Google Calendar.
 - **Board tools** (`src/app/hub/admin`):
@@ -19,6 +20,7 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
   - Run elections: create elections and positions, approve candidates, open and close voting, delete elections (published ones need their title typed to confirm)
   - Roles: create, rename and delete roles, and choose each role's permissions and which hub tabs it sees
   - Hub tabs: create, rename, reorder and delete tabs; post, edit, reorder and delete announcements and links on them and on Overview; choose which roles see each tab
+  - Teams: create teams, add and remove members, and create team positions (see below)
   - Calendar sync: connect a Google Calendar for two-way sync
 
 ## Roles and permissions
@@ -37,6 +39,7 @@ Permissions are fixed in code (`src/lib/roles.ts`) because each one matches chec
 | Assign roles | Give or take away roles from the roster |
 | Manage roles | Create, rename, delete and edit roles |
 | Edit hub tabs | Create and edit hub tabs and their posts, and choose which roles see each tab |
+| Manage teams | Create teams, add and remove members, create positions, and see every team |
 | Edit the calendar | Create, change and delete calendar events |
 | Connect Google Calendar | Choose the synced Google Calendar and run a sync |
 
@@ -55,6 +58,18 @@ Nobody can give more access than they have: assigning a role, or adding or remov
 Hub tab visibility is a list of roles on each tab. A new tab starts visible to every existing role; a role created later sees no custom tabs until it's ticked for them (on the Roles page or in the tab editor). Admins see every tab. A tab with no roles ticked is visible to admins only. Opening a hidden tab's address shows "not found". Announcement text is plain: blank lines separate paragraphs and web addresses become links.
 
 Ballots are private: the API only ever returns totals and the viewer's own vote. Members see totals after an election closes; roles with “See live results” see them live.
+
+## Teams and finding a meeting time
+
+A team is a group of roster members. Teams reuse roles, so everything that works for roles works for teams:
+
+- Each team owns a **base role** named after it (holding it means being on the team) and any number of **positions** (Lead, Analyst) with their own permissions. They appear on the Roles and Hub tabs pages as “Finance Team” and “Finance Team: Lead”.
+- To make a page team-only, create a hub tab and tick the team's role (and any positions that should see it). Members of other teams and plain cohort members don't see the tab.
+- Positions can only be given permissions the person creating them holds, like any role. Rename or delete teams and positions from the team page, not the Roles page.
+
+**Finding a time** reads each member's Google free/busy through a one-time consent each person gives themselves (“Connect calendar” on the Teams page). The hub asks only for Google's `calendar.freebusy` permission, so it sees when someone is busy on their main calendar, never event titles or details. The refresh token is stored encrypted (AES-256-GCM, keyed from `CALENDAR_TOKEN_KEY`, or `NEXTAUTH_SECRET` if that's unset). Members who haven't connected are listed as not included. Members can disconnect at any time, which also revokes the token at Google.
+
+Setup: in the same Google OAuth client used for sign-in, add `<NEXTAUTH_URL>/api/availability/callback` to the authorized redirect URIs and enable the **Google Calendar API** for the project. Free/busy is a sensitive scope: while the consent screen is in “Testing”, only listed test users can connect (and Google expires their tokens after 7 days), so publish the app (verification may be needed) before the whole cohort uses it. Re-run `supabase/schema.sql` to add the new tables.
 
 ## Google Calendar sync (optional)
 

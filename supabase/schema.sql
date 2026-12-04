@@ -191,6 +191,41 @@ insert into role_assignments (email, role_id, assigned_by)
 update users set roles = array['USER'] where roles <> array['USER'];
 
 -- ---------------------------------------------------------------------------
+-- Teams. A team is a group of roster members (Finance Team, Consulting Team).
+-- Team access reuses roles: each team owns one "base" role (holding it means
+-- being on the team) plus any number of position roles (Lead, Analyst) with
+-- their own permissions. Hub tabs are shown to roles, so ticking a team's role
+-- on a tab makes that tab team-only. Deleting a team deletes its roles.
+-- ---------------------------------------------------------------------------
+create table if not exists teams (
+  id          text primary key default gen_random_uuid()::text,
+  name        text not null unique,
+  description text not null default '',
+  created_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table roles add column if not exists team_id text references teams(id) on delete cascade;
+alter table roles add column if not exists team_base boolean not null default false;
+create index if not exists roles_team_idx on roles (team_id);
+
+-- Managing teams is a new permission; admin always holds every one.
+update roles set permissions = array_append(permissions, 'teams.manage')
+  where id = 'admin' and not ('teams.manage' = any(permissions));
+
+-- ---------------------------------------------------------------------------
+-- Calendar links. A member who clicks "Connect my calendar" lets the hub read
+-- when they are busy (Google free/busy only, never event details). The refresh
+-- token is stored encrypted. Only the server reads this table.
+-- ---------------------------------------------------------------------------
+create table if not exists member_calendar_links (
+  email         text primary key,
+  refresh_token text not null,
+  connected_at  timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
 -- Requests to join the roster, from the public application form.
 -- Approving one adds the email to the roster.
 -- ---------------------------------------------------------------------------

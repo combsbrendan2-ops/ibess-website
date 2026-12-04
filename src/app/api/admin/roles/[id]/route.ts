@@ -37,6 +37,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const role = await findRole(id);
     if (!role) return NextResponse.json({ error: 'That role no longer exists.' }, { status: 404 });
 
+    if (role.team_id && text.name !== undefined && text.name !== role.name) {
+      return badRequest('This role belongs to a team. Rename the team or position from the team page.');
+    }
+
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (text.name !== undefined) update.name = text.name;
     if (text.description !== undefined) update.description = text.description;
@@ -101,6 +105,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     const role = await findRole(id);
     if (!role) return NextResponse.json({ error: 'That role no longer exists.' }, { status: 404 });
     if (role.is_system) return badRequest(`${role.name} is built in and can’t be deleted.`);
+    if (role.team_id) return badRequest('This role belongs to a team. Delete the team or position from the team page.');
     if (!holdsAll(user.permissions, rolePermissions(role))) {
       return forbidden('You can only delete roles whose permissions you have yourself.');
     }

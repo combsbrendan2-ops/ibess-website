@@ -21,12 +21,13 @@ export type Permission =
   | 'roles.manage'
   | 'calendar.edit'
   | 'calendar.manage'
-  | 'hub.tabs.edit';
+  | 'hub.tabs.edit'
+  | 'teams.manage';
 
 export type PermissionInfo = {
   label: string;
   description: string;
-  group: 'Membership' | 'Roster' | 'Elections' | 'Calendar' | 'Roles' | 'Hub content';
+  group: 'Membership' | 'Roster' | 'Elections' | 'Calendar' | 'Roles' | 'Hub content' | 'Teams';
   /** Permissions that come with this one, so the pages it unlocks are reachable. */
   implies: Permission[];
 };
@@ -104,11 +105,17 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
     group: 'Hub content',
     implies: ['hub.access'],
   },
+  'teams.manage': {
+    label: 'Manage teams',
+    description: 'Create teams, add and remove members, create team positions, and see every team.',
+    group: 'Teams',
+    implies: ['hub.access', 'roster.view'],
+  },
 };
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
-export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Calendar', 'Roles', 'Hub content'] as const;
+export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Calendar', 'Roles', 'Hub content', 'Teams'] as const;
 
 export const ADMIN_ROLE_ID = 'admin';
 export const MEMBER_ROLE_ID = 'member';
@@ -127,6 +134,10 @@ export type Role = {
   permissions: Permission[];
   is_system: boolean;
   sort_order: number;
+  /** Set on roles that belong to a team. */
+  team_id?: string | null;
+  /** The role whose holders are the team's members. */
+  team_base?: boolean;
 };
 
 /** A role as the admin pages see it, with how many people hold it. */
