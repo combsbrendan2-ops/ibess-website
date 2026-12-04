@@ -75,6 +75,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
             permissions={user.permissions}
             name={user.name}
             email={user.email}
+            photoUrl={flow.person?.photo_url ?? user.image}
             isAdmin={user.isAdmin}
           />
           {/* Each section's entrance runs from hub/template.tsx, so it replays on every switch */}

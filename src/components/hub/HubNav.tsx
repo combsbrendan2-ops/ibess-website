@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import Avatar from '@/components/members/Avatar';
 import type { Permission } from '@/lib/roles';
 import { visiblePanels } from '@/lib/panels';
 
@@ -12,6 +13,7 @@ export default function HubNav({
   permissions,
   name,
   email,
+  photoUrl,
   isAdmin,
 }: {
   tabs: { id: string; title: string }[];
@@ -19,6 +21,8 @@ export default function HubNav({
   permissions: Permission[];
   name: string;
   email: string;
+  /** Their uploaded headshot, else their Google picture */
+  photoUrl: string | null;
   /** The real signed-in person is an admin (not affected by a view-as preview). */
   isAdmin: boolean;
 }) {
@@ -58,9 +62,12 @@ export default function HubNav({
   return (
     <aside className="hub-enter min-w-0 lg:sticky lg:top-24 lg:self-start">
       <div className="hidden border-b border-rule pb-5 lg:block">
-        <Link href="/hub/profile" className="block rounded-md hover:text-graphite">
-          <p className="truncate font-semibold text-ink">{name || email}</p>
-          <p className="truncate text-sm text-slate">{email}</p>
+        <Link href="/hub/profile" className="flex items-center gap-3 rounded-md hover:text-graphite">
+          <Avatar name={name || email} photoUrl={photoUrl} size={40} />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-ink">{name || email}</span>
+            <span className="block truncate text-sm text-slate">{email}</span>
+          </span>
         </Link>
         {roleNames.length > 0 && <p className="mt-2 text-sm text-slate">{roleNames.join(', ')}</p>}
       </div>
