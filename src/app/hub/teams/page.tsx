@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/session';
+import { guardPanel } from '@/lib/panel-guard';
 import { can } from '@/lib/roles';
 import { Badge, DatabaseNotice, Notice, PageHeader, Panel } from '@/components/hub/ui';
 import CreateTeamForm from '@/components/hub/teams/CreateTeamForm';
@@ -8,7 +8,7 @@ import { listTeams, teamIdsForRoles } from '@/lib/teams-db';
 export const metadata = { title: 'Teams' };
 
 export default async function TeamsPage() {
-  const user = (await getCurrentUser())!;
+  const user = await guardPanel('teams');
   const canManage = can(user.permissions, 'teams.manage');
 
   try {

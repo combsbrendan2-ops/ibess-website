@@ -17,7 +17,7 @@ const distinctSorted = (values: string[]) => {
 
 /** The member directory. Hidden people, roles and sign-in status need roster.view. */
 export async function GET() {
-  const guard = await requireUser('hub.access');
+  const guard = await requireUser('view.members');
   if (guard.response) return guard.response;
   const { user } = guard;
 

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/session';
+import { guardPanel } from '@/lib/panel-guard';
 import { can } from '@/lib/roles';
 import { Badge, PageHeader, buttonClass } from '@/components/hub/ui';
 import PollView from '@/components/hub/schedule/PollView';
@@ -11,7 +12,7 @@ import { listTeams } from '@/lib/teams-db';
 
 export default async function PollPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = (await getCurrentUser())!;
+  const user = await guardPanel('scheduling');
   const manage = can(user.permissions, 'scheduling.manage');
 
   // Missing polls and polls you're not assigned to look the same

@@ -12,7 +12,7 @@ const MAX_RANGE_DAYS = 120;
 
 /** Events overlapping ?from=&to= (ISO instants), for anyone in the hub. */
 export async function GET(request: Request) {
-  const guard = await requireUser('hub.access');
+  const guard = await requireUser('view.calendar');
   if (guard.response) return guard.response;
 
   const url = new URL(request.url);

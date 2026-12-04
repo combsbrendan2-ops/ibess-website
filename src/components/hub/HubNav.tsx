@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { can, type Permission } from '@/lib/roles';
+import type { Permission } from '@/lib/roles';
+import { visiblePanels } from '@/lib/panels';
 
 type Item = { href: string; label: string };
 
@@ -23,23 +24,18 @@ export default function HubNav({
 }) {
   const pathname = usePathname();
 
+  const panels = visiblePanels(permissions);
+  const toItem = (p: { href: string; label: string }): Item => ({ href: p.href, label: p.label });
+  const hubPanels = panels.filter((p) => p.section === 'hub').map(toItem);
+  // My profile is always there; custom tabs follow the built-in panels
   const memberItems: Item[] = [
-    { href: '/hub', label: 'Overview' },
-    { href: '/hub/calendar', label: 'Calendar' },
-    { href: '/hub/members', label: 'Members' },
-    { href: '/hub/teams', label: 'Teams' },
-    { href: '/hub/schedule', label: 'Scheduling' },
+    ...hubPanels,
     { href: '/hub/profile', label: 'My profile' },
-    ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
     ...tabs.map((tab) => ({ href: `/hub/tabs/${tab.id}`, label: tab.title })),
   ];
 
   const adminItems: Item[] = [
-    ...(can(permissions, 'applications.review') ? [{ href: '/hub/admin/applications', label: 'Applications' }] : []),
-    ...(can(permissions, 'elections.manage') ? [{ href: '/hub/admin/elections', label: 'Run elections' }] : []),
-    ...(can(permissions, 'calendar.manage') ? [{ href: '/hub/admin/calendar', label: 'Calendar sync' }] : []),
-    ...(can(permissions, 'roles.manage') ? [{ href: '/hub/admin/roles', label: 'Roles' }] : []),
-    ...(can(permissions, 'hub.tabs.edit') ? [{ href: '/hub/admin/tabs', label: 'Hub tabs' }] : []),
+    ...panels.filter((p) => p.section === 'board').map(toItem),
     ...(isAdmin ? [{ href: '/hub/admin/dev', label: 'Dev' }] : []),
   ];
 
