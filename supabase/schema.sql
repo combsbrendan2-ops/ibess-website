@@ -218,6 +218,75 @@ insert into role_assignments (email, role_id, assigned_by)
 update users set roles = array['USER'] where roles <> array['USER'];
 
 -- ---------------------------------------------------------------------------
+-- Teams. A team is a group of roster members (Finance Team, Consulting Team).
+-- Team access reuses roles: each team owns one "base" role (holding it means
+-- being on the team) plus any number of position roles (Lead, Analyst) with
+-- their own permissions. Hub tabs are shown to roles, so ticking a team's role
+-- on a tab makes that tab team-only. Deleting a team deletes its roles.
+-- ---------------------------------------------------------------------------
+create table if not exists teams (
+  id          text primary key default gen_random_uuid()::text,
+  name        text not null unique,
+  description text not null default '',
+  created_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table roles add column if not exists team_id text references teams(id) on delete cascade;
+alter table roles add column if not exists team_base boolean not null default false;
+create index if not exists roles_team_idx on roles (team_id);
+
+-- New permissions; admin always holds every one.
+update roles set permissions = array_append(permissions, 'teams.manage')
+  where id = 'admin' and not ('teams.manage' = any(permissions));
+update roles set permissions = array_append(permissions, 'scheduling.manage')
+  where id = 'admin' and not ('scheduling.manage' = any(permissions));
+
+-- ---------------------------------------------------------------------------
+-- Scheduling polls (like When2meet). A board member picks dates and hours and
+-- assigns people; each person paints the 30-minute slots they can do. Slots are
+-- stored as local wall-clock keys ("2026-12-08T15:30") in the poll's time zone.
+-- member_availability_defaults remembers each person's weekly pattern
+-- (key "weekday-HH:MM", Sunday = 0) so the next poll starts pre-filled.
+-- ---------------------------------------------------------------------------
+create table if not exists meeting_polls (
+  id          text primary key default gen_random_uuid()::text,
+  title       text not null,
+  description text not null default '',
+  dates       text[] not null,
+  start_hour  smallint not null,
+  end_hour    smallint not null,
+  time_zone   text not null default 'America/Detroit',
+  team_id     text references teams(id) on delete set null,
+  closed      boolean not null default false,
+  created_by  text,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists meeting_poll_invitees (
+  poll_id     text not null references meeting_polls(id) on delete cascade,
+  email       text not null,
+  created_at  timestamptz not null default now(),
+  primary key (poll_id, email)
+);
+create index if not exists meeting_poll_invitees_email_idx on meeting_poll_invitees (email);
+
+create table if not exists meeting_poll_responses (
+  poll_id     text not null references meeting_polls(id) on delete cascade,
+  email       text not null,
+  slots       text[] not null default '{}',
+  updated_at  timestamptz not null default now(),
+  primary key (poll_id, email)
+);
+
+create table if not exists member_availability_defaults (
+  email       text primary key,
+  slots       text[] not null default '{}',
+  updated_at  timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
 -- Requests to join the roster, from the public application form.
 -- Approving one adds the email to the roster.
 -- ---------------------------------------------------------------------------

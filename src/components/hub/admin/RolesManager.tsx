@@ -35,7 +35,7 @@ function holdersLabel(role: RoleWithCount) {
 }
 
 /** Turn a permission on (with what it implies) or off (with what depends on it). */
-function togglePermission(current: Permission[], permission: Permission): Permission[] {
+export function togglePermission(current: Permission[], permission: Permission): Permission[] {
   if (!current.includes(permission)) return normalizePermissions([...current, permission]);
   const dependents = new Set<Permission>([permission]);
   let grew = true;

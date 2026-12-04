@@ -8,6 +8,7 @@ import { listBlocks } from '@/lib/hub-tabs-db';
 import type { HubBlock } from '@/lib/hub-tabs';
 import { Badge, DatabaseNotice, PageHeader, Panel, buttonClass, statusTone } from '@/components/hub/ui';
 import WeekAhead from '@/components/calendar/WeekAhead';
+import { listPolls } from '@/lib/polls-db';
 
 type Overview = {
   openElections: { id: string; title: string; status: string }[];
@@ -75,6 +76,11 @@ export default async function HubOverview() {
     console.error('Overview posts failed to load:', error);
   }
 
+  // A failure here (e.g. the scheduling tables aren't created yet) just hides the reminder
+  const waiting = await listPolls(user.email, false)
+    .then((polls) => polls.filter((p) => p.mine.invited && !p.closed && !p.mine.responded))
+    .catch(() => []);
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -90,6 +96,20 @@ export default async function HubOverview() {
           ) : undefined
         }
       />
+
+      {waiting.length > 0 && (
+        <Panel className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-semibold text-ink">
+              {waiting.length === 1 ? `${waiting[0].title} needs your availability` : `${waiting.length} scheduling polls need your availability`}
+            </p>
+            <p className="text-sm text-slate">It takes a minute, and your answers are remembered for next time.</p>
+          </div>
+          <Link href={waiting.length === 1 ? `/hub/schedule/${waiting[0].id}` : '/hub/schedule'} className={buttonClass.primary}>
+            Fill it out
+          </Link>
+        </Panel>
+      )}
 
       {posts.length > 0 && <HubBlocks blocks={posts} />}
 
