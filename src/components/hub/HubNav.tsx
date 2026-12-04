@@ -9,7 +9,6 @@ type Item = { href: string; label: string };
 
 export default function HubNav({
   tabs,
-  roleNames,
   permissions,
   name,
   email,
@@ -17,7 +16,6 @@ export default function HubNav({
   isAdmin,
 }: {
   tabs: { id: string; title: string }[];
-  roleNames: string[];
   permissions: Permission[];
   name: string;
   email: string;
@@ -69,7 +67,6 @@ export default function HubNav({
             <span className="block truncate text-sm text-slate">{email}</span>
           </span>
         </Link>
-        {roleNames.length > 0 && <p className="mt-2 text-sm text-slate">{roleNames.join(', ')}</p>}
       </div>
 
       <nav aria-label="Member hub" className="-mx-5 overflow-x-auto px-5 lg:mx-0 lg:overflow-visible lg:px-0">

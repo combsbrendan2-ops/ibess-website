@@ -71,7 +71,6 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           {/* The sidebar plays once when the hub first loads; it stays mounted between hub pages */}
           <HubNav
             tabs={tabs.map((t) => ({ id: t.id, title: t.title }))}
-            roleNames={user.roleNames}
             permissions={user.permissions}
             name={user.name}
             email={user.email}
