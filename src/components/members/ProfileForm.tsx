@@ -648,7 +648,7 @@ export default function ProfileForm({
                   id={clubListId}
                   role="listbox"
                   aria-label="Matching clubs"
-                  className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-rule bg-white py-1 shadow-md"
+                  className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-rule bg-panel py-1 shadow-md"
                 >
                   {clubMatches.map((name, i) => (
                     <li
@@ -667,7 +667,7 @@ export default function ProfileForm({
                 </ul>
               )}
               {clubListShown && clubMatches.length === 0 && (
-                <p role="status" className="absolute z-20 mt-1 w-full rounded-md border border-rule bg-white px-3 py-2 text-sm text-slate shadow-md">
+                <p role="status" className="absolute z-20 mt-1 w-full rounded-md border border-rule bg-panel px-3 py-2 text-sm text-slate shadow-md">
                   No clubs match. Try another word from the name.
                 </p>
               )}

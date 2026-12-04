@@ -191,7 +191,7 @@ export default function MonthView({ cursor, events, canEdit, draft, onCreate, on
                         onClick={() => onPickDay(civil)}
                         aria-label={`Show ${civil} in day view`}
                         className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold transition-colors ${
-                          civil === today ? 'bg-cobalt text-white' : inMonth ? 'text-graphite hover:bg-mist' : 'text-slate/70 hover:bg-mist'
+                          civil === today ? 'bg-cobalt text-on-ink' : inMonth ? 'text-graphite hover:bg-mist' : 'text-slate/70 hover:bg-mist'
                         }`}
                       >
                         {Number(civil.slice(8)) === 1 ? `${monthShort(civil)} 1` : Number(civil.slice(8))}

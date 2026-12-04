@@ -307,7 +307,7 @@ export default function TimeGridView({ days, events, canEdit, draft, onCreate, o
                   onClick={() => onPickDay(day)}
                   aria-label={`Show ${day} in day view`}
                   className={`mt-0.5 flex size-10 items-center justify-center rounded-full text-xl font-semibold transition-colors sm:size-11 sm:text-2xl ${
-                    isToday ? 'bg-cobalt text-white hover:bg-cobalt/90' : 'text-graphite hover:bg-mist'
+                    isToday ? 'bg-cobalt text-on-ink hover:bg-cobalt/90' : 'text-graphite hover:bg-mist'
                   }`}
                 >
                   {Number(day.slice(8))}

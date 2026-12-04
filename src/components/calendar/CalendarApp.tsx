@@ -387,7 +387,7 @@ export default function CalendarApp({ canEdit, canManage }: { canEdit: boolean; 
               title={`${v.label} (${v.key})`}
               aria-keyshortcuts={v.key}
               className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-                view === v.id ? 'bg-ink text-white' : 'text-graphite hover:bg-mist'
+                view === v.id ? 'bg-ink text-on-ink' : 'text-graphite hover:bg-mist'
               }`}
             >
               {v.label}

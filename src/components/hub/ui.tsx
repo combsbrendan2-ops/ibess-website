@@ -71,7 +71,7 @@ export function Notice({ title, children, tone = 'neutral' }: { title: string; c
 
 export const buttonClass = {
   primary:
-    'inline-flex items-center justify-center gap-2 rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-graphite disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-on-ink transition-colors hover:bg-graphite disabled:cursor-not-allowed disabled:opacity-50',
   secondary:
     'inline-flex items-center justify-center gap-2 rounded-md border border-rule bg-panel px-4 py-2.5 text-sm font-semibold text-graphite transition-colors hover:border-graphite disabled:cursor-not-allowed disabled:opacity-50',
   danger:

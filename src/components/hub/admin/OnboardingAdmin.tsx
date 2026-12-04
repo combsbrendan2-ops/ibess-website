@@ -131,7 +131,7 @@ export default function OnboardingAdmin({ initial }: { initial: DirectorySetting
                         className="relative h-5 w-9 rounded-full bg-rule transition-colors peer-checked:bg-ink peer-focus-visible:ring-2 peer-focus-visible:ring-cobalt/40"
                       >
                         <span
-                          className={`absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow transition-transform ${row.enabled ? 'translate-x-4' : ''}`}
+                          className={`absolute left-0.5 top-0.5 size-4 rounded-full bg-panel shadow transition-transform ${row.enabled ? 'translate-x-4' : ''}`}
                         />
                       </span>
                       <span className="w-6">{row.enabled ? 'On' : 'Off'}</span>

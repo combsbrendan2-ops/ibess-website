@@ -135,7 +135,7 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
       </span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-full bg-rule transition-colors duration-200 peer-checked:bg-ink">
-        <span className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-transform duration-200 ${checked ? 'translate-x-5' : ''}`} />
+        <span className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-panel shadow transition-transform duration-200 ${checked ? 'translate-x-5' : ''}`} />
       </span>
     </label>
   );

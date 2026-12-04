@@ -19,11 +19,12 @@ export default function Providers({
         position="bottom-right"
         toastOptions={{
           className: 'text-sm font-medium',
+          style: { background: 'var(--color-panel)', color: 'var(--color-ink)' },
           success: {
-            style: { background: '#ECFDF5', color: '#065F46' },
+            style: { background: 'var(--color-ledger-soft)', color: 'var(--color-ledger)' },
           },
           error: {
-            style: { background: '#FEF2F2', color: '#991B1B' },
+            style: { background: 'var(--color-alert-soft)', color: 'var(--color-alert)' },
           },
         }}
       />

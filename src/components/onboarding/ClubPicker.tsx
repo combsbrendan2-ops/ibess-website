@@ -95,7 +95,7 @@ export default function ClubPicker({
             id={listId}
             role="listbox"
             aria-label="Matching clubs"
-            className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-rule bg-white py-1 shadow-md"
+            className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-rule bg-panel py-1 shadow-md"
           >
             {matches.map((name, i) => (
               <li
@@ -114,7 +114,7 @@ export default function ClubPicker({
           </ul>
         )}
         {shown && matches.length === 0 && (
-          <p role="status" className="absolute z-20 mt-1 w-full rounded-md border border-rule bg-white px-3 py-2 text-sm text-slate shadow-md">
+          <p role="status" className="absolute z-20 mt-1 w-full rounded-md border border-rule bg-panel px-3 py-2 text-sm text-slate shadow-md">
             No clubs match. Try another word from the name.
           </p>
         )}

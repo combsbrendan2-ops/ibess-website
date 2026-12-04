@@ -147,7 +147,7 @@ export function Dialog({
   useFocusTrap(ref, onClose);
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-ink/40 sm:items-center sm:p-6"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-night/50 sm:items-center sm:p-6"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

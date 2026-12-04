@@ -21,12 +21,40 @@
   --color-alert-soft: #fdecea;
   --color-amber: #8a5a00;
   --color-amber-soft: #fbf1dc;
+  /* Text on a bg-ink surface; flips with it */
+  --color-on-ink: #ffffff;
+  /* The brand black of the header, landing hero and welcome finale, in both themes */
+  --color-night: #000000;
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Dark theme: the same roles, re-valued. ink stays the strongest colour, so it turns near-white */
+.dark {
+  color-scheme: dark;
+  --color-ink: #f3f4f1;
+  --color-graphite: #d3d6d0;
+  --color-slate: #9a9fa7;
+  --color-paper: #0e0f11;
+  --color-panel: #17191c;
+  --color-rule: #30333a;
+  --color-mist: #23262b;
+  --color-cobalt: #7586ff;
+  --color-cobalt-soft: #1d2240;
+  --color-ledger: #4cc79a;
+  --color-ledger-soft: #11291f;
+  --color-alert: #f07a6e;
+  --color-alert-soft: #2f1614;
+  --color-amber: #e3b45a;
+  --color-amber-soft: #2b2311;
+  --color-on-ink: #0e0f11;
+}
+
 html {
   scroll-behavior: smooth;
+  color-scheme: light;
 }
 
 body {

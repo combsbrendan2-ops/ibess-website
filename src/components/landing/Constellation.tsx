@@ -133,13 +133,13 @@ export default function Constellation() {
     <>
     <div
       ref={rootRef}
-      className={`relative h-[calc(100svh-4rem)] min-h-[560px] overflow-hidden bg-ink text-white ${
+      className={`relative h-[calc(100svh-4rem)] min-h-[560px] overflow-hidden bg-night text-white ${
         leaving ? 'hub-curtain' : ''
       }`}
     >
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
       {/* On phones the text sits over the network; a dark fade keeps it readable */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-ink via-ink/80 to-transparent sm:hidden" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-night via-night/80 to-transparent sm:hidden" />
 
       <div
         className={`pointer-events-none relative mx-auto flex h-full flex-col justify-end px-5 pb-16 transition-[opacity,transform] duration-300 ease-in sm:px-8 lg:px-12 sm:pb-20 ${
@@ -151,7 +151,7 @@ export default function Constellation() {
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70 sm:text-xl">{SITE.tagline}</p>
         <div className="pointer-events-auto mt-9 flex flex-wrap items-center gap-x-8 gap-y-5">
-          <SignInAction className="inline-flex items-center gap-3 rounded-full bg-white px-6 py-3.5 font-semibold text-ink transition-colors hover:bg-white/85" />
+          <SignInAction className="inline-flex items-center gap-3 rounded-full bg-white px-6 py-3.5 font-semibold text-night transition-colors hover:bg-white/85" />
           <ContactLink className="text-sm text-white/60 transition-colors hover:text-white" />
         </div>
       </div>

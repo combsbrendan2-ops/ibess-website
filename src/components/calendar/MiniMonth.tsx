@@ -62,7 +62,7 @@ export default function MiniMonth({
               aria-current={day === selected ? 'date' : undefined}
               className={`mx-auto my-px flex size-7 items-center justify-center rounded-full transition-colors ${
                 day === today
-                  ? 'bg-cobalt font-semibold text-white'
+                  ? 'bg-cobalt font-semibold text-on-ink'
                   : day === selected
                     ? 'bg-cobalt-soft font-semibold text-cobalt'
                     : inRange

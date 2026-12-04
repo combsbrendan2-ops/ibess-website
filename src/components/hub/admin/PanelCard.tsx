@@ -39,7 +39,7 @@ export default function PanelCard({
           }`}
         >
           <span
-            className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-white transition-transform ${
+            className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-panel shadow transition-transform ${
               visible ? 'translate-x-5' : ''
             }`}
           />

@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Providers from "@/components/Providers";
+import { themeScript } from "@/components/ThemeToggle";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -29,6 +30,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={archivo.variable} suppressHydrationWarning>
+      <head>
+        {/* Sets the theme before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body suppressHydrationWarning className="flex min-h-svh flex-col font-sans">
         <Providers>
           <Navbar />

@@ -49,7 +49,7 @@ export default function HubNav({
         href={item.href}
         aria-current={active ? 'page' : undefined}
         className={`block shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-          active ? 'bg-ink text-white' : 'text-graphite hover:bg-mist'
+          active ? 'bg-ink text-on-ink' : 'text-graphite hover:bg-mist'
         }`}
       >
         {item.label}

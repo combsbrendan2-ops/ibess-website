@@ -490,7 +490,7 @@ function RepeatField({
                         updateCustom({ weekdays: on ? custom.weekdays.filter((d) => d !== i) : [...custom.weekdays, i] })
                       }
                       className={`size-9 rounded-full text-sm font-semibold transition-colors ${
-                        on ? 'bg-ink text-white' : 'bg-mist text-graphite hover:bg-rule'
+                        on ? 'bg-ink text-on-ink' : 'bg-mist text-graphite hover:bg-rule'
                       }`}
                     >
                       {name[0]}

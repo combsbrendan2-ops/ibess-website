@@ -163,7 +163,7 @@ export default function WelcomeFinale({ isHubReady, onLift }: { isHubReady: () =
   return (
     <motion.div
       ref={layerRef}
-      className="fixed inset-0 z-20 flex items-center justify-center overflow-hidden bg-ink text-white"
+      className="fixed inset-0 z-20 flex items-center justify-center overflow-hidden bg-night text-white"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: reduced ? 0.15 : 0.45, ease: 'easeOut' }}

@@ -53,7 +53,7 @@ export default function ScheduleView({
             >
               <span
                 className={`flex size-8 shrink-0 items-center justify-center rounded-full text-lg font-semibold ${
-                  day === today ? 'bg-cobalt text-white' : 'text-graphite'
+                  day === today ? 'bg-cobalt text-on-ink' : 'text-graphite'
                 }`}
               >
                 {Number(day.slice(8))}

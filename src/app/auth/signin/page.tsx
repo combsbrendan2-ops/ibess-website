@@ -44,7 +44,7 @@ function SignInContent() {
             type="button"
             onClick={handleGoogle}
             disabled={pending !== null}
-            className="mt-8 flex w-full items-center justify-center gap-3 rounded-md bg-ink px-6 py-3.5 font-semibold text-white transition-colors hover:bg-graphite disabled:opacity-60"
+            className="mt-8 flex w-full items-center justify-center gap-3 rounded-md bg-ink px-6 py-3.5 font-semibold text-on-ink transition-colors hover:bg-graphite disabled:opacity-60"
           >
             <FaGoogle aria-hidden />
             {pending === 'google' ? 'Opening Google…' : 'Continue with Google'}

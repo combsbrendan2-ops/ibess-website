@@ -43,7 +43,7 @@ function AuthErrorContent() {
           {code === 'NotOnRoster' && (
             <Link
               href="/apply"
-              className="rounded-md bg-ink px-5 py-3 font-semibold text-white transition-colors hover:bg-graphite"
+              className="rounded-md bg-ink px-5 py-3 font-semibold text-on-ink transition-colors hover:bg-graphite"
             >
               Apply to join
             </Link>
@@ -53,7 +53,7 @@ function AuthErrorContent() {
             className={
               code === 'NotOnRoster'
                 ? 'rounded-md border border-rule px-5 py-3 font-semibold text-graphite transition-colors hover:border-graphite'
-                : 'rounded-md bg-ink px-5 py-3 font-semibold text-white transition-colors hover:bg-graphite'
+                : 'rounded-md bg-ink px-5 py-3 font-semibold text-on-ink transition-colors hover:bg-graphite'
             }
           >
             Try signing in again

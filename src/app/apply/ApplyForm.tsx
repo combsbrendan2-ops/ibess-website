@@ -49,7 +49,7 @@ export default function ApplyForm() {
               </p>
               <Link
                 href="/auth/signin?callbackUrl=/hub"
-                className="mt-8 inline-flex rounded-md bg-ink px-5 py-3 font-semibold text-white transition-colors hover:bg-graphite"
+                className="mt-8 inline-flex rounded-md bg-ink px-5 py-3 font-semibold text-on-ink transition-colors hover:bg-graphite"
               >
                 Go to member login
               </Link>
@@ -130,7 +130,7 @@ export default function ApplyForm() {
               <button
                 type="submit"
                 disabled={sending}
-                className="mt-6 w-full rounded-md bg-ink px-6 py-3.5 font-semibold text-white transition-colors hover:bg-graphite disabled:opacity-60"
+                className="mt-6 w-full rounded-md bg-ink px-6 py-3.5 font-semibold text-on-ink transition-colors hover:bg-graphite disabled:opacity-60"
               >
                 {sending ? 'Sending…' : 'Send application'}
               </button>

@@ -28,7 +28,7 @@ export default function SlideOver({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex justify-end bg-ink/40"
+      className="fixed inset-0 z-[80] flex justify-end bg-night/50"
       onPointerDown={(e) => {
         if (closeOnBackdrop && e.target === e.currentTarget) onClose();
       }}
