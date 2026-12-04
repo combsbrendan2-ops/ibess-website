@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { headers } from 'next/headers';
 import HubNav from '@/components/hub/HubNav';
 import PreviewBanner from '@/components/hub/PreviewBanner';
 import { getCurrentUser } from '@/lib/session';
@@ -7,7 +8,7 @@ import { can } from '@/lib/roles';
 import { Notice } from '@/components/hub/ui';
 import { visibleTabsFor } from '@/lib/hub-tabs-db';
 import OnboardingGate from '@/components/members/OnboardingGate';
-import { loadFlow } from '@/lib/onboarding';
+import { blankPerson, loadFlow } from '@/lib/onboarding';
 import { missingRequired } from '@/lib/profile';
 import OnboardingShell, { HubReadySignal } from '@/components/onboarding/OnboardingShell';
 
@@ -39,6 +40,15 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   const mode = flow.settings?.onboarding_mode ?? 'optional';
   const missing = flow.person && flow.settings ? missingRequired(flow.person, flow.settings.required_fields) : [];
   const canEditRoster = can(user.permissions, 'roster.edit');
+  // Onboarding page's "Preview the flow": the real first-run experience over the hub, with every enabled question and no saving
+  const wantsPreview = canEditRoster && (await headers()).get('x-onboarding-preview') === '1';
+  const preview =
+    wantsPreview && flow.settings
+      ? {
+          questions: flow.settings.onboarding_questions.filter((q) => q.enabled),
+          person: flow.person ?? blankPerson(user.email, user.name, user.image),
+        }
+      : null;
 
   const tabs = await visibleTabsFor(user.roleIds).catch((error) => {
     console.error('Could not load hub tabs:', error);
@@ -55,6 +65,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
         skipMode={flow.settings?.onboarding_skip_mode ?? 'optional'}
         requiredFields={flow.settings?.required_fields ?? []}
         canFinishLater={canEditRoster}
+        preview={preview}
       >
         <div className="mx-auto grid grid-cols-[minmax(0,1fr)] gap-8 px-5 py-8 sm:px-8 lg:px-12 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
           {/* The sidebar plays once when the hub first loads; it stays mounted between hub pages */}

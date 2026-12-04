@@ -38,3 +38,25 @@ export async function loadFlow(email: string): Promise<{ plan: FlowPlan; person:
     return { plan: { kind: 'none' }, person: null, settings: null };
   }
 }
+
+/** An empty profile, for previewing onboarding as someone who isn't on the roster. */
+export function blankPerson(email: string, name: string, image: string | null): DirectoryPerson {
+  return {
+    email,
+    name: name || email,
+    photo_url: image,
+    has_uploaded_photo: false,
+    grad_year: null,
+    alumni: false,
+    hidden: false,
+    majors: [],
+    major_other: '',
+    clubs: [],
+    field_interests: [],
+    field_other: '',
+    linkedin_url: '',
+    show_email: true,
+    show_linkedin: true,
+    experiences: [],
+  };
+}

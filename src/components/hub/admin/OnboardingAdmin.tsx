@@ -4,10 +4,9 @@ import toast from 'react-hot-toast';
 import { api } from '@/lib/api-client';
 import { DEFAULT_QUESTIONS, HELP_MAX, TITLE_MAX, questionField } from '@/lib/onboarding-flow';
 import { ONBOARDING_MODES, REQUIRED_FIELD_KEYS } from '@/lib/profile';
-import type { DirectoryPerson, DirectorySettings, OnboardingQuestion, RequiredField } from '@/lib/types';
+import type { DirectorySettings, OnboardingQuestion, RequiredField } from '@/lib/types';
 import { Badge, Panel, buttonClass, inputClass, labelClass } from '@/components/hub/ui';
 import SortableList, { DragHandle } from './SortableList';
-import OnboardingOverlay from '@/components/onboarding/OnboardingOverlay';
 
 const FIELD_LABEL: Record<OnboardingQuestion['key'], string> = {
   ...(Object.fromEntries(REQUIRED_FIELD_KEYS.map((f) => [f.key, f.label])) as Record<RequiredField, string>),
@@ -27,7 +26,7 @@ const signature = (rows: Row[], mode: string, required: string[]) =>
   JSON.stringify([rows.map(({ key, enabled, title, help }) => [key, enabled, title.trim(), help.trim()]), mode, required]);
 
 /** The board's editor for the onboarding questions, reminder mode and required fields. */
-export default function OnboardingAdmin({ initial, previewPerson }: { initial: DirectorySettings; previewPerson: DirectoryPerson }) {
+export default function OnboardingAdmin({ initial }: { initial: DirectorySettings }) {
   const [rows, setRows] = useState(() => toRows(initial.onboarding_questions));
   const [mode, setMode] = useState(initial.onboarding_mode);
   const [required, setRequired] = useState<RequiredField[]>(initial.required_fields);
@@ -36,7 +35,6 @@ export default function OnboardingAdmin({ initial, previewPerson }: { initial: D
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [previewing, setPreviewing] = useState(false);
 
   const dirty = useMemo(() => signature(rows, mode, required) !== saved, [rows, mode, required, saved]);
   const enabled = rows.filter((r) => r.enabled);
@@ -47,10 +45,15 @@ export default function OnboardingAdmin({ initial, previewPerson }: { initial: D
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    await persist();
+  }
+
+  /** Save the settings. Returns false when they weren't saved. */
+  async function persist(): Promise<boolean> {
     const tooLong = rows.find((r) => r.title.trim().length > TITLE_MAX || r.help.trim().length > HELP_MAX);
     if (tooLong) {
       setError(`Shorten “${FIELD_LABEL[tooLong.key]}”: questions can be ${TITLE_MAX} characters and hints ${HELP_MAX}.`);
-      return;
+      return false;
     }
     setSaving(true);
     setError('');
@@ -69,11 +72,20 @@ export default function OnboardingAdmin({ initial, previewPerson }: { initial: D
       setRequired(res.settings.required_fields);
       setSaved(signature(next, res.settings.onboarding_mode, res.settings.required_fields));
       toast.success('Onboarding saved');
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The settings weren’t saved. Try again.');
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  /** Open the real first-run experience over the hub, with the saved questions. Saves edits first. */
+  async function preview() {
+    if (dirty && !(await persist())) return;
+    // A full page load, like a new member's first visit
+    window.location.assign('/hub?onboarding-preview=1');
   }
 
   return (
@@ -87,8 +99,8 @@ export default function OnboardingAdmin({ initial, previewPerson }: { initial: D
                 Drag to reorder. Members only see questions their profile doesn’t already answer. {enabled.length} of {rows.length} on.
               </p>
             </div>
-            <button type="button" className={buttonClass.secondary} disabled={enabled.length === 0} onClick={() => setPreviewing(true)}>
-              Preview the flow
+            <button type="button" className={buttonClass.secondary} disabled={enabled.length === 0 || saving} onClick={preview}>
+              {dirty ? 'Save and preview' : 'Preview the flow'}
             </button>
           </div>
 
@@ -241,19 +253,6 @@ export default function OnboardingAdmin({ initial, previewPerson }: { initial: D
         </div>
       </form>
 
-      {previewing && (
-        <OnboardingOverlay
-          kind="first-run"
-          questions={enabled}
-          person={previewPerson}
-          skipMode={initial.onboarding_skip_mode}
-          requiredFields={required}
-          canFinishLater
-          preview
-          onReveal={() => {}}
-          onClose={() => setPreviewing(false)}
-        />
-      )}
     </>
   );
 }

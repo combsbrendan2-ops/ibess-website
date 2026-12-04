@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FlowPlan } from '@/lib/onboarding-flow';
-import type { DirectoryPerson, RequiredField, SkipMode } from '@/lib/types';
+import type { DirectoryPerson, OnboardingQuestion, RequiredField, SkipMode } from '@/lib/types';
 import OnboardingOverlay from './OnboardingOverlay';
 
 const ReadyContext = createContext<() => void>(() => {});
@@ -24,6 +24,7 @@ export default function OnboardingShell({
   skipMode,
   requiredFields,
   canFinishLater,
+  preview,
   children,
 }: {
   plan: FlowPlan;
@@ -31,10 +32,13 @@ export default function OnboardingShell({
   skipMode: SkipMode;
   requiredFields: RequiredField[];
   canFinishLater: boolean;
+  /** Set when the board opens /hub?onboarding-preview=1: shows every enabled question and saves nothing. */
+  preview?: { questions: OnboardingQuestion[]; person: DirectoryPerson } | null;
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(plan.kind !== 'none' && !!person);
+  const previewing = !!preview && preview.questions.length > 0;
+  const [open, setOpen] = useState(previewing || (plan.kind !== 'none' && !!person));
   const [held, setHeld] = useState(open);
   const ready = useRef(false);
   const signal = useCallback(() => {
@@ -43,7 +47,25 @@ export default function OnboardingShell({
 
   return (
     <ReadyContext.Provider value={signal}>
-      {open && person && plan.kind !== 'none' && (
+      {open && previewing && (
+        <OnboardingOverlay
+          kind="first-run"
+          questions={preview.questions}
+          person={preview.person}
+          skipMode={skipMode}
+          requiredFields={requiredFields}
+          canFinishLater
+          preview
+          isHubReady={() => ready.current}
+          onReveal={() => setHeld(false)}
+          onClose={() => {
+            setOpen(false);
+            // Drop the preview flag so a refresh doesn't start it again
+            router.replace(window.location.pathname);
+          }}
+        />
+      )}
+      {open && !previewing && person && plan.kind !== 'none' && (
         <OnboardingOverlay
           kind={plan.kind}
           questions={plan.questions}
