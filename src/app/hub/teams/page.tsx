@@ -2,33 +2,25 @@ import Link from 'next/link';
 import { getCurrentUser } from '@/lib/session';
 import { can } from '@/lib/roles';
 import { Badge, DatabaseNotice, Notice, PageHeader, Panel } from '@/components/hub/ui';
-import CalendarLink from '@/components/hub/teams/CalendarLink';
 import CreateTeamForm from '@/components/hub/teams/CreateTeamForm';
-import { getLink, googleConfigured } from '@/lib/availability-google';
 import { listTeams, teamIdsForRoles } from '@/lib/teams-db';
 
 export const metadata = { title: 'Teams' };
 
-export default async function TeamsPage({ searchParams }: { searchParams: Promise<{ calendar?: string }> }) {
+export default async function TeamsPage() {
   const user = (await getCurrentUser())!;
-  const { calendar } = await searchParams;
   const canManage = can(user.permissions, 'teams.manage');
 
   try {
-    const [teams, mine, link] = await Promise.all([
-      listTeams(),
-      teamIdsForRoles(user.roleIds),
-      getLink(user.email),
-    ]);
+    const [teams, mine] = await Promise.all([listTeams(), teamIdsForRoles(user.roleIds)]);
     const visible = canManage ? teams : teams.filter((t) => mine.includes(t.id));
 
     return (
       <div className="space-y-8">
         <PageHeader
           title="Teams"
-          description="Your teams, and a way to find a time when everyone on a team can meet."
+          description="Your teams. Find a time to meet from Scheduling."
         />
-        <CalendarLink connected={!!link} configured={googleConfigured()} flash={calendar} />
         {visible.length === 0 ? (
           <Notice title="You’re not on a team yet">
             {canManage ? 'Create the first team below.' : 'A board member can add you to one.'}

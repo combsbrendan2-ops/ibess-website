@@ -1,20 +1,17 @@
 /**
- * Finding a time when a team can meet. Pure helpers (no database, no Google),
- * so they can be unit-tested. Calendar access lives in availability-google.ts.
+ * Finding a time when a group can meet. Pure helpers (no database), so they
+ * can be unit-tested and run in the browser.
  *
- * Input is each person's busy intervals (from Google free/busy). Candidate
+ * Input is each person's busy intervals (polls.ts turns poll answers into
+ * these). Candidate
  * meeting starts are every `stepMinutes` inside the daily window, in the
  * given time zone. Consecutive starts that leave the same people free are
  * merged into one window, so the board sees "Tue 3:00–5:30 PM" instead of
  * five near-identical slots.
  */
-import { addDays, civilToDayNumber, dayNumberToCivil, isCivilString, zonedToInstant } from './calendar/time';
+import { addDays, civilToDayNumber, zonedToInstant } from './calendar/time';
 
 export type Interval = { start: number; end: number };
-
-export const MAX_RANGE_DAYS = 31;
-export const MIN_DURATION = 15;
-export const MAX_DURATION = 480;
 
 export type FindOptions = {
   /** Busy intervals (ms since epoch) for each person whose calendar we could read. */
@@ -22,6 +19,8 @@ export type FindOptions = {
   /** First and last day to consider, 'YYYY-MM-DD' in `timeZone`. */
   fromDate: string;
   toDate: string;
+  /** Only these days are searched (default: every day from fromDate to toDate). */
+  dates?: string[];
   durationMinutes: number;
   /** Daily window, local hours 0–24. A meeting must fit inside it. */
   startHour: number;
@@ -59,23 +58,6 @@ export function mergeIntervals(list: Interval[]): Interval[] {
   return out;
 }
 
-/** What's wrong with a request's dates and hours, or null if it's fine. */
-export function validateRange(opts: Pick<FindOptions, 'fromDate' | 'toDate' | 'durationMinutes' | 'startHour' | 'endHour'>) {
-  if (!isCivilString(opts.fromDate) || !isCivilString(opts.toDate)) return 'Choose a start and end date.';
-  const days = civilToDayNumber(opts.toDate) - civilToDayNumber(opts.fromDate) + 1;
-  if (days < 1) return 'The end date has to be on or after the start date.';
-  if (days > MAX_RANGE_DAYS) return `Search at most ${MAX_RANGE_DAYS} days at a time.`;
-  if (!Number.isInteger(opts.durationMinutes) || opts.durationMinutes < MIN_DURATION || opts.durationMinutes > MAX_DURATION) {
-    return `Meetings can be ${MIN_DURATION} minutes to ${MAX_DURATION / 60} hours long.`;
-  }
-  const { startHour, endHour } = opts;
-  if (!Number.isFinite(startHour) || !Number.isFinite(endHour) || startHour < 0 || endHour > 24 || endHour <= startHour) {
-    return 'The latest time has to be after the earliest time.';
-  }
-  if ((endHour - startHour) * 60 < opts.durationMinutes) return 'The daily window is shorter than the meeting.';
-  return null;
-}
-
 export function findWindows(opts: FindOptions): SlotWindow[] {
   const people = Object.keys(opts.busy);
   if (people.length === 0) return [];
@@ -86,9 +68,9 @@ export function findWindows(opts: FindOptions): SlotWindow[] {
 
   const windows: SlotWindow[] = [];
   const dayCount = civilToDayNumber(opts.toDate) - civilToDayNumber(opts.fromDate) + 1;
+  const dates = opts.dates ?? Array.from({ length: Math.max(dayCount, 0) }, (_, i) => addDays(opts.fromDate, i));
 
-  for (let i = 0; i < dayCount; i++) {
-    const date = i === 0 ? opts.fromDate : addDays(opts.fromDate, i);
+  for (const date of dates) {
     const hourToParts = (h: number): [number, number] => [Math.floor(h), Math.round((h % 1) * 60)];
     const dayStart = zonedToInstant(date, ...hourToParts(opts.startHour), opts.timeZone);
     const dayEnd = zonedToInstant(date, ...hourToParts(opts.endHour), opts.timeZone);
@@ -115,10 +97,3 @@ export function findWindows(opts: FindOptions): SlotWindow[] {
   windows.sort((a, b) => b.free.length - a.free.length || a.start - b.start);
   return windows.filter((w) => w.free.length > 0).slice(0, opts.limit ?? 12);
 }
-
-/** Days between two civil dates, inclusive (exported for the UI's default range). */
-export function inclusiveDays(from: string, to: string) {
-  return civilToDayNumber(to) - civilToDayNumber(from) + 1;
-}
-
-export { dayNumberToCivil };

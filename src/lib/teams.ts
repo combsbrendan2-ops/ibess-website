@@ -25,8 +25,6 @@ export type TeamMember = {
   email: string;
   name: string;
   positionIds: string[];
-  /** Has connected their Google Calendar for scheduling. */
-  connected: boolean;
 };
 
 export type TeamDetail = {

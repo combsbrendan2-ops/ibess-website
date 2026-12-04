@@ -210,19 +210,53 @@ alter table roles add column if not exists team_id text references teams(id) on 
 alter table roles add column if not exists team_base boolean not null default false;
 create index if not exists roles_team_idx on roles (team_id);
 
--- Managing teams is a new permission; admin always holds every one.
+-- New permissions; admin always holds every one.
 update roles set permissions = array_append(permissions, 'teams.manage')
   where id = 'admin' and not ('teams.manage' = any(permissions));
+update roles set permissions = array_append(permissions, 'scheduling.manage')
+  where id = 'admin' and not ('scheduling.manage' = any(permissions));
 
 -- ---------------------------------------------------------------------------
--- Calendar links. A member who clicks "Connect my calendar" lets the hub read
--- when they are busy (Google free/busy only, never event details). The refresh
--- token is stored encrypted. Only the server reads this table.
+-- Scheduling polls (like When2meet). A board member picks dates and hours and
+-- assigns people; each person paints the 30-minute slots they can do. Slots are
+-- stored as local wall-clock keys ("2026-12-08T15:30") in the poll's time zone.
+-- member_availability_defaults remembers each person's weekly pattern
+-- (key "weekday-HH:MM", Sunday = 0) so the next poll starts pre-filled.
 -- ---------------------------------------------------------------------------
-create table if not exists member_calendar_links (
-  email         text primary key,
-  refresh_token text not null,
-  connected_at  timestamptz not null default now()
+create table if not exists meeting_polls (
+  id          text primary key default gen_random_uuid()::text,
+  title       text not null,
+  description text not null default '',
+  dates       text[] not null,
+  start_hour  smallint not null,
+  end_hour    smallint not null,
+  time_zone   text not null default 'America/Detroit',
+  team_id     text references teams(id) on delete set null,
+  closed      boolean not null default false,
+  created_by  text,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists meeting_poll_invitees (
+  poll_id     text not null references meeting_polls(id) on delete cascade,
+  email       text not null,
+  created_at  timestamptz not null default now(),
+  primary key (poll_id, email)
+);
+create index if not exists meeting_poll_invitees_email_idx on meeting_poll_invitees (email);
+
+create table if not exists meeting_poll_responses (
+  poll_id     text not null references meeting_polls(id) on delete cascade,
+  email       text not null,
+  slots       text[] not null default '{}',
+  updated_at  timestamptz not null default now(),
+  primary key (poll_id, email)
+);
+
+create table if not exists member_availability_defaults (
+  email       text primary key,
+  slots       text[] not null default '{}',
+  updated_at  timestamptz not null default now()
 );
 
 -- ---------------------------------------------------------------------------

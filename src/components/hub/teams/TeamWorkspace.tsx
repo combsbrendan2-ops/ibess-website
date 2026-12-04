@@ -6,9 +6,8 @@ import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from '@/lib/roles';
 import { MAX_POSITION_NAME, MAX_TEAM_NAME, type TeamDetail } from '@/lib/teams';
 import { Badge, Panel, buttonClass, inputClass, labelClass } from '../ui';
 import { togglePermission } from '../admin/RolesManager';
-import FindTime from './FindTime';
 
-/** Everything a team page does: find a time, then (for managers) members, positions and settings. */
+/** Members, and for managers, positions and settings. */
 export default function TeamWorkspace({
   initial,
   canManage,
@@ -60,8 +59,6 @@ export default function TeamWorkspace({
 
   return (
     <div className="space-y-8">
-      <FindTime teamId={detail.team.id} members={detail.members} />
-
       {error && <p role="alert" className="rounded-md border border-alert/30 bg-alert-soft px-4 py-3 text-sm text-alert">{error}</p>}
 
       <Panel>
@@ -78,7 +75,6 @@ export default function TeamWorkspace({
                   <p className="truncate font-medium text-ink">{m.name}</p>
                   <p className="truncate text-sm text-slate">{m.email}</p>
                   <div className="mt-1 flex flex-wrap gap-1.5">
-                    {m.connected ? <Badge size="sm" tone="ledger">Calendar connected</Badge> : <Badge size="sm" tone="amber">No calendar</Badge>}
                     {detail.positions.filter((p) => m.positionIds.includes(p.id)).map((p) => (
                       <Badge key={p.id} size="sm" tone="cobalt">{p.name}</Badge>
                     ))}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findWindows, mergeIntervals, validateRange } from './availability';
+import { findWindows, mergeIntervals } from './availability';
 import { zonedToInstant } from './calendar/time';
 
 const TZ = 'America/Detroit';
@@ -73,12 +73,4 @@ test('near misses are returned after full matches and name who is busy', () => {
 test('notBefore skips the past', () => {
   const out = findWindows({ ...base, busy: { a: [] }, notBefore: at('2026-12-07', 14) });
   assert.equal(out[0].start, at('2026-12-07', 14));
-});
-
-test('validateRange catches bad requests', () => {
-  assert.match(validateRange({ ...base, toDate: '2026-12-01' })!, /end date/);
-  assert.match(validateRange({ ...base, toDate: '2027-03-01' })!, /at most/);
-  assert.match(validateRange({ ...base, durationMinutes: 5 })!, /Meetings can be/);
-  assert.match(validateRange({ ...base, startHour: 12, endHour: 12 })!, /latest time/);
-  assert.equal(validateRange(base), null);
 });

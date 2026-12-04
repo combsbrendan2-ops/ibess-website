@@ -54,17 +54,12 @@ export async function loadTeamDetail(team: Team, supabase: SupabaseClient = getS
 
   const onTeam = new Set((assigned ?? []).filter((a) => a.role_id === base.id).map((a) => a.email as string));
   const emails = [...onTeam];
-  const [rosterRes, linkRes] = emails.length
-    ? await Promise.all([
-        supabase.from('roster').select('email, name').in('email', emails),
-        supabase.from('member_calendar_links').select('email').in('email', emails),
-      ])
-    : [{ data: [], error: null }, { data: [], error: null }];
+  const rosterRes = emails.length
+    ? await supabase.from('roster').select('email, name').in('email', emails)
+    : { data: [], error: null };
   if (rosterRes.error) throw rosterRes.error;
-  if (linkRes.error) throw linkRes.error;
 
   const names = new Map((rosterRes.data ?? []).map((r) => [r.email as string, (r.name as string) || '']));
-  const connected = new Set((linkRes.data ?? []).map((r) => r.email as string));
 
   // Someone removed from the roster keeps their role rows but drops off the team page
   const members = emails
@@ -75,7 +70,6 @@ export async function loadTeamDetail(team: Team, supabase: SupabaseClient = getS
       positionIds: (assigned ?? [])
         .filter((a) => a.email === email && positionIds.has(a.role_id as string))
         .map((a) => a.role_id as string),
-      connected: connected.has(email),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 

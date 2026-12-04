@@ -22,12 +22,13 @@ export type Permission =
   | 'calendar.edit'
   | 'calendar.manage'
   | 'hub.tabs.edit'
-  | 'teams.manage';
+  | 'teams.manage'
+  | 'scheduling.manage';
 
 export type PermissionInfo = {
   label: string;
   description: string;
-  group: 'Membership' | 'Roster' | 'Elections' | 'Calendar' | 'Roles' | 'Hub content' | 'Teams';
+  group: 'Membership' | 'Roster' | 'Elections' | 'Calendar' | 'Roles' | 'Hub content' | 'Teams' | 'Scheduling';
   /** Permissions that come with this one, so the pages it unlocks are reachable. */
   implies: Permission[];
 };
@@ -111,11 +112,17 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
     group: 'Teams',
     implies: ['hub.access', 'roster.view'],
   },
+  'scheduling.manage': {
+    label: 'Run scheduling polls',
+    description: 'Create When2meet-style polls, assign people to fill them out, and close or delete them. Everyone assigned can answer.',
+    group: 'Scheduling',
+    implies: ['hub.access', 'roster.view'],
+  },
 };
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
-export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Calendar', 'Roles', 'Hub content', 'Teams'] as const;
+export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Calendar', 'Roles', 'Hub content', 'Teams', 'Scheduling'] as const;
 
 export const ADMIN_ROLE_ID = 'admin';
 export const MEMBER_ROLE_ID = 'member';

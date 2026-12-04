@@ -28,6 +28,7 @@ export default function HubNav({
     { href: '/hub/calendar', label: 'Calendar' },
     { href: '/hub/members', label: 'Members' },
     { href: '/hub/teams', label: 'Teams' },
+    { href: '/hub/schedule', label: 'Scheduling' },
     { href: '/hub/profile', label: 'My profile' },
     ...(can(permissions, 'elections.participate') ? [{ href: '/hub/elections', label: 'Board elections' }] : []),
     ...tabs.map((tab) => ({ href: `/hub/tabs/${tab.id}`, label: tab.title })),
