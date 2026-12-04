@@ -32,16 +32,19 @@ export async function PUT(request: Request) {
   if (!Array.isArray(required_fields) || required_fields.some((f) => typeof f !== 'string' || !keys.includes(f))) {
     return badRequest('Choose required fields from the list.');
   }
-  const settings: DirectorySettings = {
+  const patch = {
     onboarding_mode: onboarding_mode as DirectorySettings['onboarding_mode'],
     required_fields: [...new Set(required_fields as RequiredField[])],
   };
 
   try {
     const before = await loadSettings();
-    await saveSettings(settings);
-    await audit(user.email, 'directory.settings_update', 'directory_settings', '1', { from: before, to: settings });
-    return NextResponse.json({ settings });
+    await saveSettings(patch);
+    await audit(user.email, 'directory.settings_update', 'directory_settings', '1', {
+      from: { onboarding_mode: before.onboarding_mode, required_fields: before.required_fields },
+      to: patch,
+    });
+    return NextResponse.json({ settings: { ...before, ...patch } });
   } catch (error) {
     return serverError(error);
   }

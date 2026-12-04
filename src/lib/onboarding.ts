@@ -1,6 +1,7 @@
-import { loadProfile, loadSettings } from './members-db';
+import { loadOnboardingState, loadProfile, loadSettings } from './members-db';
+import { planFor, type FlowPlan } from './onboarding-flow';
 import { missingRequired } from './profile';
-import type { DirectorySettings, RequiredField } from './types';
+import type { DirectoryPerson, DirectorySettings, RequiredField } from './types';
 
 /**
  * The required profile fields a person still has to fill, and the current mode.
@@ -15,5 +16,20 @@ export async function loadOnboarding(email: string): Promise<{ mode: DirectorySe
   } catch (error) {
     console.error('Could not load onboarding status:', error);
     return { mode: 'optional', missing: [] };
+  }
+}
+
+/**
+ * What the onboarding overlay should ask this person. Not on the roster, or
+ * any load error, means no overlay, so a database problem never blocks the hub.
+ */
+export async function loadFlow(email: string): Promise<{ plan: FlowPlan; person: DirectoryPerson | null; settings: DirectorySettings | null }> {
+  try {
+    const [settings, person, state] = await Promise.all([loadSettings(), loadProfile(email), loadOnboardingState(email)]);
+    if (!person) return { plan: { kind: 'none' }, person: null, settings };
+    return { plan: planFor({ person, onboardedAt: state.onboarded_at, seen: state.seen, settings }), person, settings };
+  } catch (error) {
+    console.error('Could not load the onboarding flow:', error);
+    return { plan: { kind: 'none' }, person: null, settings: null };
   }
 }

@@ -96,7 +96,7 @@ test('answered: photo needs an upload or Add later; privacy needs to be seen', (
 test('planFor: a new member gets every enabled, unanswered question', () => {
   const plan = planFor({ person: person(), onboardedAt: null, seen: [], settings: settings() });
   assert.equal(plan.kind, 'first-run');
-  assert.deepEqual(plan.kind !== 'none' && keys(plan.questions), QUESTION_KEYS);
+  assert.deepEqual('questions' in plan && keys(plan.questions), QUESTION_KEYS);
 
   const off = DEFAULT_QUESTIONS.map((q) => (q.key === 'clubs' ? { ...q, enabled: false } : q));
   const p2 = planFor({ person: person({ grad_year: 2028 }), onboardedAt: null, seen: [], settings: settings({ onboarding_questions: off }) });
@@ -117,7 +117,7 @@ test('planFor: onboarded members only see the flow under Require, strictly', () 
   const plan = planFor({ ...base, settings: settings({ onboarding_mode: 'required', onboarding_questions: off }) });
   // Majors was skipped and switched off, but it's required; the Google photo counts for Require
   assert.equal(plan.kind, 'require');
-  assert.deepEqual(plan.kind !== 'none' && keys(plan.questions), ['majors']);
+  assert.deepEqual('questions' in plan && keys(plan.questions), ['majors']);
 });
 
 test('canSkip follows the mode; photo always has Add later; Require never skips', () => {

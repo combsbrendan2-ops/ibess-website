@@ -115,6 +115,33 @@ create table if not exists directory_settings (
 
 insert into directory_settings (id) values (1) on conflict do nothing;
 
+-- First-sign-in onboarding flow: the board's question list (empty means the
+-- defaults in src/lib/onboarding-flow.ts) and which questions can be skipped.
+alter table directory_settings add column if not exists onboarding_questions jsonb not null default '[]'::jsonb;
+alter table directory_settings add column if not exists onboarding_skip_mode text not null default 'optional';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'directory_settings_skip_mode_check') then
+    alter table directory_settings
+      add constraint directory_settings_skip_mode_check check (onboarding_skip_mode in ('optional', 'any', 'none'));
+  end if;
+end $$;
+
+-- When someone finished the flow, and the questions they answered or skipped in it.
+-- Everyone with a profile when this column arrives counts as onboarded already.
+-- Guarded so re-running this file never marks newer members as done.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'member_profiles' and column_name = 'onboarded_at'
+  ) then
+    alter table member_profiles add column onboarded_at timestamptz;
+    update member_profiles set onboarded_at = now();
+  end if;
+end $$;
+alter table member_profiles add column if not exists onboarding_seen text[] not null default '{}';
+
 alter table member_profiles    enable row level security;
 alter table member_experiences enable row level security;
 alter table directory_settings enable row level security;
