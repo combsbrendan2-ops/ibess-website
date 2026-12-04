@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/session';
+import { guardPanel } from '@/lib/panel-guard';
 import { can } from '@/lib/roles';
 import { Badge, DatabaseNotice, Notice, PageHeader, Panel, buttonClass } from '@/components/hub/ui';
 import { listPolls, type PollSummary } from '@/lib/polls-db';
@@ -38,7 +38,7 @@ function PollList({ polls, manage }: { polls: PollSummary[]; manage: boolean }) 
 }
 
 export default async function SchedulePage() {
-  const user = (await getCurrentUser())!;
+  const user = await guardPanel('scheduling');
   const manage = can(user.permissions, 'scheduling.manage');
   try {
     const polls = await listPolls(user.email, manage);

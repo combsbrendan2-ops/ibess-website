@@ -5,6 +5,8 @@ import { audit } from '@/lib/audit';
 import { listRoles, listRolesWithCounts } from '@/lib/access';
 import { ADMIN_ROLE_ID, can, holdsAll, normalizePermissions, rolePermissions } from '@/lib/roles';
 import { listTabs, setRoleTabs, tabIdsForRole } from '@/lib/hub-tabs-db';
+import { cleanTeamRoleName, teamRoleName } from '@/lib/teams';
+import { getTeam } from '@/lib/teams-db';
 
 const tabSummary = async () =>
   (await listTabs()).map((t) => ({ id: t.id, title: t.title, visible_role_ids: t.visible_role_ids }));
@@ -37,12 +39,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const role = await findRole(id);
     if (!role) return NextResponse.json({ error: 'That role no longer exists.' }, { status: 404 });
 
-    if (role.team_id && text.name !== undefined && text.name !== role.name) {
-      return badRequest('This role belongs to a team. Rename the team or position from the team page.');
-    }
-
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (text.name !== undefined) update.name = text.name;
+    if (role.team_id && text.name !== undefined) {
+      // A team's base role is named after the team; its other roles keep the "Team: " prefix
+      const team = await getTeam(role.team_id);
+      if (role.team_base) {
+        if (text.name !== role.name && text.name !== team?.name) return badRequest('Rename the team to rename its base role.');
+      } else if (team) {
+        const clean = cleanTeamRoleName(body.name);
+        if ('error' in clean) return badRequest(clean.error);
+        update.name = teamRoleName(team.name, clean.name);
+      }
+    } else if (text.name !== undefined) update.name = text.name;
     if (text.description !== undefined) update.description = text.description;
 
     let changed: string[] = [];
@@ -76,7 +84,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { error } = await supabase.from('roles').update(update).eq('id', id);
     if (error) {
       if (isUniqueViolation(error)) {
-        return NextResponse.json({ error: `There’s already a role called “${text.name}”.` }, { status: 409 });
+        return NextResponse.json({ error: `There’s already a role called “${(update.name as string | undefined) ?? text.name}”.` }, { status: 409 });
       }
       throw error;
     }
@@ -105,7 +113,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     const role = await findRole(id);
     if (!role) return NextResponse.json({ error: 'That role no longer exists.' }, { status: 404 });
     if (role.is_system) return badRequest(`${role.name} is built in and can’t be deleted.`);
-    if (role.team_id) return badRequest('This role belongs to a team. Delete the team or position from the team page.');
+    if (role.team_base) return badRequest('This is a team’s membership role. Delete the team to remove it.');
     if (!holdsAll(user.permissions, rolePermissions(role))) {
       return forbidden('You can only delete roles whose permissions you have yourself.');
     }

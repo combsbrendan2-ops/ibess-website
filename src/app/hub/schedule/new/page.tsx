@@ -1,4 +1,4 @@
-import { getCurrentUser } from '@/lib/session';
+import { guardPanel } from '@/lib/panel-guard';
 import { can } from '@/lib/roles';
 import { NoAccess, PageHeader } from '@/components/hub/ui';
 import CreatePollForm from '@/components/hub/schedule/CreatePollForm';
@@ -7,7 +7,7 @@ import { listTeams } from '@/lib/teams-db';
 export const metadata = { title: 'New poll' };
 
 export default async function NewPollPage({ searchParams }: { searchParams: Promise<{ team?: string }> }) {
-  const user = (await getCurrentUser())!;
+  const user = await guardPanel('scheduling');
   const { team } = await searchParams;
   if (!can(user.permissions, 'scheduling.manage')) {
     return (

@@ -1,4 +1,4 @@
-import { getCurrentUser } from '@/lib/session';
+import { guardPanel } from '@/lib/panel-guard';
 import { can } from '@/lib/roles';
 import { NoAccess, PageHeader } from '@/components/hub/ui';
 import ElectionsBoard from '@/components/hub/ElectionsBoard';
@@ -6,7 +6,7 @@ import ElectionsBoard from '@/components/hub/ElectionsBoard';
 export const metadata = { title: 'Board elections' };
 
 export default async function ElectionsPage() {
-  const user = (await getCurrentUser())!;
+  const user = await guardPanel('elections');
 
   return (
     <div className="space-y-8">

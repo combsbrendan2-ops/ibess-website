@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/session';
+import { guardPanel } from '@/lib/panel-guard';
 import { can } from '@/lib/roles';
 import { PageHeader, buttonClass } from '@/components/hub/ui';
 import TeamWorkspace from '@/components/hub/teams/TeamWorkspace';
@@ -10,7 +10,7 @@ import { getTeam, loadTeamDetail, teamIdsForRoles } from '@/lib/teams-db';
 
 export default async function TeamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = (await getCurrentUser())!;
+  const user = await guardPanel('teams');
   const canManage = can(user.permissions, 'teams.manage');
 
   // Missing teams and teams you're not on look the same
@@ -55,7 +55,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           </ul>
         )}
       </Panel>
-      <TeamWorkspace initial={detail} canManage={canManage} myPermissions={user.permissions} />
+      <TeamWorkspace initial={detail} canManage={canManage} />
     </div>
   );
 }

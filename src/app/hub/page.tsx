@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/session';
+import { guardPanel } from '@/lib/panel-guard';
 import { getSupabase } from '@/lib/supabase';
 import { can, type Permission } from '@/lib/roles';
 import { isAlumni, type AlumniOverride } from '@/lib/alumni';
@@ -59,7 +59,7 @@ async function loadOverview(permissions: Permission[]): Promise<Overview> {
 }
 
 export default async function HubOverview() {
-  const user = (await getCurrentUser())!;
+  const user = await guardPanel('overview');
   const firstName = user.name.split(' ')[0] || 'there';
 
   let overview: Overview | null = null;
@@ -113,7 +113,7 @@ export default async function HubOverview() {
 
       {posts.length > 0 && <HubBlocks blocks={posts} />}
 
-      <WeekAhead canEdit={can(user.permissions, 'calendar.edit')} />
+      {can(user.permissions, 'view.calendar') && <WeekAhead canEdit={can(user.permissions, 'calendar.edit')} />}
 
       {!overview ? (
         <DatabaseNotice />

@@ -41,11 +41,14 @@ export async function listRoles(supabase: SupabaseClient = getSupabase()): Promi
 
 /** Every role with the number of people holding it (Member and Alumni split the roster). */
 export async function listRolesWithCounts(supabase: SupabaseClient = getSupabase()): Promise<RoleWithCount[]> {
-  const [roles, assignmentsRes, rosterRes] = await Promise.all([
+  const [roles, assignmentsRes, rosterRes, teamsRes] = await Promise.all([
     listRoles(supabase),
     supabase.from('role_assignments').select('role_id'),
     supabase.from('roster').select('grad_year, alumni_override'),
+    supabase.from('teams').select('id, name'),
   ]);
+  if (teamsRes.error) throw teamsRes.error;
+  const teamNames = new Map((teamsRes.data ?? []).map((t) => [t.id as string, t.name as string]));
   if (assignmentsRes.error) throw assignmentsRes.error;
   if (rosterRes.error) throw rosterRes.error;
 
@@ -60,6 +63,7 @@ export async function listRolesWithCounts(supabase: SupabaseClient = getSupabase
   for (const a of assignmentsRes.data ?? []) counts.set(a.role_id, (counts.get(a.role_id) ?? 0) + 1);
   return roles.map((role) => ({
     ...role,
+    team_name: role.team_id ? teamNames.get(role.team_id) ?? null : null,
     holders:
       role.id === MEMBER_ROLE_ID
         ? memberCount
