@@ -6,10 +6,10 @@ import { fitCanvas } from '@/components/landing/pointer';
 
 // The finale's timeline, in ms from when it starts
 const GATHER = 1500; // the cohort streams into the ring
-const ROTATE_AT = 2500; // after a one-second hold, the ring starts to turn
+const ROTATE_AT = 1500; // the ring starts to turn as soon as it has gathered
 const ROTATE_RAMP = 1100; // how long the turn takes to reach full speed
 const SPIN = 0.85; // full turning speed, in radians a second
-const SPREAD_AT = 4000; // the ring opens and the hub fades in, if the hub is ready
+const SPREAD_AT = 3000; // the ring opens and the hub fades in, if the hub is ready
 const SPREAD = 1800; // how long the ring takes to open past the edges
 const FEATHER = 120; // px of soft edge on the opening the hub shows through
 const MAX_HOLD = 1500; // how much longer the ring may keep turning while the hub loads
@@ -28,8 +28,8 @@ const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
 /**
  * The end of onboarding. The cohort (one point per member, as on the landing
- * page) streams in and gathers into a ring around "Welcome to IBESS", holds
- * for a second and starts to turn. Then the ring opens outward and the black
+ * page) streams in and gathers into a ring around "Welcome to IBESS" and
+ * starts to turn. Then the ring opens outward and the black
  * clears from the middle behind it, so the hub shows through the opening.
  * Calls onLift as the ring opens.
  */
