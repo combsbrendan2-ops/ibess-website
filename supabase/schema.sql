@@ -423,6 +423,22 @@ create index if not exists calendar_events_sync_idx on calendar_events (sync_sta
 
 -- ---------------------------------------------------------------------------
 -- Audit log of admin actions
+-- One-time: every panel is now hideable per role through "view.*" permissions.
+-- Give them to every role that can open the hub so nobody loses a page. The
+-- marker keeps re-runs from re-adding one an admin has since removed.
+do $$
+begin
+  if not exists (select 1 from app_settings where key = 'migration.view-permissions') then
+    update roles r set permissions = (
+      select array_agg(distinct p) from unnest(
+        r.permissions || array['view.overview', 'view.calendar', 'view.members', 'view.teams', 'view.scheduling']
+      ) as p
+    )
+    where 'hub.access' = any(r.permissions);
+    insert into app_settings (key, value) values ('migration.view-permissions', 'true'::jsonb);
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------------------
 create table if not exists audit_log (
   id          uuid primary key default gen_random_uuid(),

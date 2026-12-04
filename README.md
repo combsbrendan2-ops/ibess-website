@@ -21,9 +21,9 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
   - Onboarding (`/hub/admin/onboarding`, with “Edit the roster”): turn the first-sign-in questions on or off, drag them into order, reword them, preview the flow, and choose the follow-up mode and which profile fields are required.
   - Dev (admins only): view the hub as a role, and choose which onboarding questions can be skipped (optional only, any, or none).
   - Run elections: create elections and positions, approve candidates, open and close voting, delete elections (published ones need their title typed to confirm)
-  - Roles: create, rename and delete roles, and choose each role's permissions and which hub tabs it sees
+  - Roles: Discord-style editor. Pick a role, then set what it sees and can do per panel, and who holds it (see below)
   - Hub tabs: create, rename, reorder and delete tabs; post, edit, reorder and delete announcements and links on them and on Overview; choose which roles see each tab
-  - Teams: create teams, add and remove members, and create team positions (see below)
+  - Teams: create, rename and delete teams, add and remove members (see Teams below)
   - Scheduling: create polls, assign people, close or delete polls
   - Calendar sync: connect a Google Calendar for two-way sync
 
@@ -34,6 +34,7 @@ Permissions are fixed in code (`src/lib/roles.ts`) because each one matches chec
 | Permission | Covers |
 | --- | --- |
 | Open the member hub | Sign in and see the hub |
+| Overview, Calendar, Members, Teams, Scheduling (“View” permissions) | Whether that panel shows in the hub menu. Hidden panels' pages redirect and their APIs refuse the request |
 | Run and vote in elections | Apply for a position and vote |
 | See the roster | See everyone's roles, sign-in status and hidden profiles |
 | Edit the roster | Add or remove emails, edit anyone's profile, hide profiles, set class year and alumni status |
@@ -43,7 +44,7 @@ Permissions are fixed in code (`src/lib/roles.ts`) because each one matches chec
 | Assign roles | Give or take away roles from the roster |
 | Manage roles | Create, rename, delete and edit roles |
 | Edit hub tabs | Create and edit hub tabs and their posts, and choose which roles see each tab |
-| Manage teams | Create teams, add and remove members, create positions, and see every team |
+| Manage teams | Create, rename and delete teams, add and remove their members, and see every team |
 | Run scheduling polls | Create scheduling polls, assign people, close and delete them, and see every poll |
 | Edit the calendar | Create, change and delete calendar events |
 | Connect Google Calendar | Choose the synced Google Calendar and run a sync |
@@ -64,13 +65,24 @@ Hub tab visibility is a list of roles on each tab. A new tab starts visible to e
 
 Ballots are private: the API only ever returns totals and the viewer's own vote. Members see totals after an election closes; roles with “See live results” see them live.
 
+## The Roles page
+
+`/hub/admin/roles` is organized like Discord's role editor. Roles are listed on the left (general roles, then one group per team). Pick one to edit:
+
+- **Access tab:** a **Visible** switch for every panel (Overview, Calendar, Members, Teams, Scheduling, Board elections, each custom tab, and each board tool). When a panel is on, its extra abilities appear as checkboxes under it (for example Calendar → “Edit the calendar”). Turning a panel off turns its abilities off. My profile is always visible.
+- **Members tab:** the people holding the role, as chips you can remove. Type a name or email to search the roster and pick from the dropdown to add someone. These changes apply immediately; the Access tab uses **Save changes**. Cohort member and Alumni come from the roster and class year, so they have no list.
+- New roles start with the same visibility as Cohort member. Existing roles keep every panel when you first deploy this (a one-time migration in `schema.sql`; re-running it won't undo changes you make).
+- Nobody can give more access than they have: you can only switch on permissions you hold yourself.
+
+If a role hides Overview, people with it land on their first visible panel instead.
+
 ## Teams
 
 A team is a group of roster members. Teams reuse roles, so everything that works for roles works for teams:
 
-- Each team owns a **base role** named after it (holding it means being on the team) and any number of **positions** (Lead, Analyst) with their own permissions. They appear on the Roles and Hub tabs pages as “Finance Team” and “Finance Team: Lead”.
-- To make a page team-only, create a hub tab and tick the team's role (and any positions that should see it). Members of other teams and plain cohort members don't see the tab.
-- Positions can only be given permissions the person creating them holds, like any role. Rename or delete teams and positions from the team page, not the Roles page.
+- On the Roles page, **New team** creates one (needs “Manage teams”); **Edit team** renames or deletes it. Each team has a **Team members** role (holding it means being on the team) and any roles you add with **+ New role in <team>** (stored as “Finance Team: Lead”, shown as “Lead”).
+- Add people to the team from its page on the Teams panel or the Members tab of its Team members role, by typing a name or email.
+- To make a page team-only, create a hub tab and switch it on for the team's roles on the Roles page. Members of other teams and plain cohort members don't see it.
 
 ## Scheduling polls
 

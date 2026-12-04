@@ -23,12 +23,17 @@ export type Permission =
   | 'calendar.manage'
   | 'hub.tabs.edit'
   | 'teams.manage'
-  | 'scheduling.manage';
+  | 'scheduling.manage'
+  | 'view.overview'
+  | 'view.calendar'
+  | 'view.members'
+  | 'view.teams'
+  | 'view.scheduling';
 
 export type PermissionInfo = {
   label: string;
   description: string;
-  group: 'Membership' | 'Roster' | 'Elections' | 'Calendar' | 'Roles' | 'Hub content' | 'Teams' | 'Scheduling';
+  group: 'Membership' | 'Roster' | 'Elections' | 'Calendar' | 'Roles' | 'Hub content' | 'Teams' | 'Scheduling' | 'Panels';
   /** Permissions that come with this one, so the pages it unlocks are reachable. */
   implies: Permission[];
 };
@@ -50,13 +55,13 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
     label: 'See the roster',
     description: 'See everyone on the cohort roster and their roles.',
     group: 'Roster',
-    implies: ['hub.access'],
+    implies: ['hub.access', 'view.members'],
   },
   'roster.edit': {
     label: 'Edit the roster',
-    description: 'Add or remove the emails that can sign in.',
+    description: 'Add or remove the emails that can sign in. Also opens the Onboarding settings page.',
     group: 'Roster',
-    implies: ['hub.access', 'roster.view'],
+    implies: ['hub.access', 'roster.view', 'view.members'],
   },
   'applications.review': {
     label: 'Review applications',
@@ -80,19 +85,19 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
     label: 'Edit the calendar',
     description: 'Create, change and delete events on the member calendar. Everyone in the hub can see it.',
     group: 'Calendar',
-    implies: ['hub.access'],
+    implies: ['hub.access', 'view.calendar'],
   },
   'calendar.manage': {
     label: 'Connect Google Calendar',
     description: 'Choose which Google Calendar the member calendar syncs with, and run a sync.',
     group: 'Calendar',
-    implies: ['hub.access', 'calendar.edit'],
+    implies: ['hub.access', 'calendar.edit', 'view.calendar'],
   },
   'roles.assign': {
     label: 'Assign roles',
     description: 'Give people roles from the roster. Only roles whose permissions they already have.',
     group: 'Roles',
-    implies: ['hub.access', 'roster.view'],
+    implies: ['hub.access', 'roster.view', 'view.members'],
   },
   'roles.manage': {
     label: 'Manage roles',
@@ -110,19 +115,52 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
     label: 'Manage teams',
     description: 'Create teams, add and remove members, create team positions, and see every team.',
     group: 'Teams',
-    implies: ['hub.access', 'roster.view'],
+    implies: ['hub.access', 'roster.view', 'view.members', 'view.teams'],
   },
   'scheduling.manage': {
     label: 'Run scheduling polls',
     description: 'Create When2meet-style polls, assign people to fill them out, and close or delete them. Everyone assigned can answer.',
     group: 'Scheduling',
-    implies: ['hub.access', 'roster.view'],
+    implies: ['hub.access', 'roster.view', 'view.members', 'view.scheduling'],
+  },
+  'view.overview': {
+    label: 'Overview',
+    description: 'See the Overview panel: announcements, the week ahead and board summaries.',
+    group: 'Panels',
+    implies: ['hub.access'],
+  },
+  'view.calendar': {
+    label: 'Calendar',
+    description: 'See the member calendar.',
+    group: 'Panels',
+    implies: ['hub.access'],
+  },
+  'view.members': {
+    label: 'Members',
+    description: 'See the member directory.',
+    group: 'Panels',
+    implies: ['hub.access'],
+  },
+  'view.teams': {
+    label: 'Teams',
+    description: 'See the Teams panel and the teams you are on.',
+    group: 'Panels',
+    implies: ['hub.access'],
+  },
+  'view.scheduling': {
+    label: 'Scheduling',
+    description: 'See the Scheduling panel and answer polls assigned to you.',
+    group: 'Panels',
+    implies: ['hub.access'],
   },
 };
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
-export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Calendar', 'Roles', 'Hub content', 'Teams', 'Scheduling'] as const;
+export const PERMISSION_GROUPS = ['Membership', 'Roster', 'Elections', 'Calendar', 'Roles', 'Hub content', 'Teams', 'Scheduling', 'Panels'] as const;
+
+/** The "can see this panel" permissions for built-in hub panels. */
+export const VIEW_PERMISSIONS: Permission[] = ['view.overview', 'view.calendar', 'view.members', 'view.teams', 'view.scheduling'];
 
 export const ADMIN_ROLE_ID = 'admin';
 export const MEMBER_ROLE_ID = 'member';
@@ -148,7 +186,7 @@ export type Role = {
 };
 
 /** A role as the admin pages see it, with how many people hold it. */
-export type RoleWithCount = Role & { holders: number };
+export type RoleWithCount = Role & { holders: number; team_name?: string | null };
 
 /** The role names and permissions a signed-in person has right now. */
 export type Access = {
@@ -213,12 +251,12 @@ export function accessFromRoles(roles: Role[]): Access {
 /** Access used by the local-only dev sign-in, which doesn't touch the database. */
 export const DEV_ACCESS: Record<'USER' | 'MEMBER' | 'ALUMNI' | 'EXEC' | 'ADMIN', Access> = {
   USER: NO_ACCESS,
-  MEMBER: { roleIds: ['member'], roleNames: ['Cohort member'], permissions: ['hub.access', 'elections.participate'] },
-  ALUMNI: { roleIds: ['alumni'], roleNames: ['Alumni'], permissions: ['hub.access'] },
+  MEMBER: { roleIds: ['member'], roleNames: ['Cohort member'], permissions: ['hub.access', 'elections.participate', ...VIEW_PERMISSIONS] },
+  ALUMNI: { roleIds: ['alumni'], roleNames: ['Alumni'], permissions: ['hub.access', ...VIEW_PERMISSIONS] },
   EXEC: {
     roleIds: ['member', 'exec'],
     roleNames: ['Cohort member', 'Executive board'],
-    permissions: normalizePermissions(['elections.participate', 'roster.edit', 'applications.review', 'calendar.edit']),
+    permissions: normalizePermissions(['elections.participate', 'roster.edit', 'applications.review', 'calendar.edit', ...VIEW_PERMISSIONS]),
   },
   ADMIN: { roleIds: ['member', 'admin'], roleNames: ['Cohort member', 'Admin'], permissions: [...ALL_PERMISSIONS] },
 };
