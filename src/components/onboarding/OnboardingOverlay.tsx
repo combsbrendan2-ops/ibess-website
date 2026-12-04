@@ -208,7 +208,7 @@ export default function OnboardingOverlay({
       aria-modal="true"
       aria-label={preview ? 'Onboarding preview' : 'Set up your profile'}
       onKeyDown={trapTab}
-      className="fixed inset-0 z-[60] overflow-y-auto bg-paper"
+      className="onboarding-overlay fixed inset-0 z-[100] overflow-y-auto bg-paper"
       style={{ animation: 'none' }}
       initial={false}
       animate={phase === 'leaving' ? (reduced || !finished || kind === 'require' ? { opacity: 0 } : { y: '-100%' }) : { opacity: 1, y: 0 }}
@@ -258,7 +258,8 @@ export default function OnboardingOverlay({
                   {...rise(0)}
                   ref={headingRef}
                   tabIndex={-1}
-                  className="font-wide text-3xl font-bold leading-tight tracking-tight text-ink focus:outline-none sm:text-4xl"
+                  style={{ outline: 'none' }}
+                  className="font-wide text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl"
                 >
                   {q.title}
                 </motion.h1>

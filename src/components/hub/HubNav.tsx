@@ -38,6 +38,7 @@ export default function HubNav({
     ...(can(permissions, 'calendar.manage') ? [{ href: '/hub/admin/calendar', label: 'Calendar sync' }] : []),
     ...(can(permissions, 'roles.manage') ? [{ href: '/hub/admin/roles', label: 'Roles' }] : []),
     ...(can(permissions, 'hub.tabs.edit') ? [{ href: '/hub/admin/tabs', label: 'Hub tabs' }] : []),
+    ...(can(permissions, 'roster.edit') ? [{ href: '/hub/admin/onboarding', label: 'Onboarding' }] : []),
     ...(isAdmin ? [{ href: '/hub/admin/dev', label: 'Dev' }] : []),
   ];
 

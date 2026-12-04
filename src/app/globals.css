@@ -240,3 +240,8 @@ div:has(> [aria-modal='true']) {
 .onboarding-pending .hub-section {
   animation-play-state: paused;
 }
+
+/* The modal fade above would make the overlay's parent a stacking context and trap it under the sticky header */
+div:has(> .onboarding-overlay) {
+  animation: none;
+}
