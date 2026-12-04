@@ -186,7 +186,7 @@ export type Role = {
 };
 
 /** A role as the admin pages see it, with how many people hold it. */
-export type RoleWithCount = Role & { holders: number };
+export type RoleWithCount = Role & { holders: number; team_name?: string | null };
 
 /** The role names and permissions a signed-in person has right now. */
 export type Access = {

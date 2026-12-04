@@ -109,3 +109,5 @@
 
 - [ ] **Step 1:** Update README table with the five view permissions and a "Panels" paragraph; note re-running `schema.sql`.
 - [ ] **Step 2:** Final `npm test`, `npx tsc --noEmit -p .`, `npm run lint`, `next build`; commit and push to the session branch.
+
+> Status: implemented in full, including Task 4b. Verification used a stubbed-fetch page driven by Playwright (removed before commit).

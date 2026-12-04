@@ -37,3 +37,13 @@ test('defaultsFor only hands out what the actor holds', () => {
   const out = defaultsFor(['hub.access', 'view.calendar']);
   assert.deepEqual(out, ['hub.access', 'view.calendar']);
 });
+
+test('every permission lives in a panel (or is the hub gate), so the editor never hides one', async () => {
+  const { ALL_PERMISSIONS } = await import('./roles');
+  const covered = new Set<string>(['hub.access']);
+  for (const p of PANELS) {
+    covered.add(p.view);
+    for (const d of p.details) covered.add(d);
+  }
+  assert.deepEqual(ALL_PERMISSIONS.filter((p) => !covered.has(p)), []);
+});

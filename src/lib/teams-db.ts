@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { listRoles } from './access';
 import { setRoleTabs } from './hub-tabs-db';
-import { positionLabel, renamedRole, type Team, type TeamDetail } from './teams';
+import { renamedRole, type Team, type TeamDetail } from './teams';
 
 const TEAM_COLUMNS = 'id, name, description';
 
@@ -31,49 +31,24 @@ export async function teamIdsForRoles(roleIds: readonly string[], supabase: Supa
   return roles.filter((r) => r.team_base && r.team_id && roleIds.includes(r.id)).map((r) => r.team_id as string);
 }
 
-/** Members (with positions and calendar status) and positions of one team. */
+/** The people on one team: holders of its base role who are still on the roster. */
 export async function loadTeamDetail(team: Team, supabase: SupabaseClient = getSupabase()): Promise<TeamDetail> {
-  const roles = (await listRoles(supabase)).filter((r) => r.team_id === team.id);
-  const base = roles.find((r) => r.team_base);
+  const base = (await listRoles(supabase)).find((r) => r.team_id === team.id && r.team_base);
   if (!base) throw new Error(`Team ${team.id} has no base role.`);
-  const positions = roles
-    .filter((r) => !r.team_base)
-    .map((r) => ({
-      id: r.id,
-      name: positionLabel(team.name, r.name),
-      description: r.description,
-      permissions: r.permissions as string[],
-    }));
-  const positionIds = new Set(positions.map((p) => p.id));
 
-  const { data: assigned, error } = await supabase
-    .from('role_assignments')
-    .select('email, role_id')
-    .in('role_id', roles.map((r) => r.id));
+  const { data: assigned, error } = await supabase.from('role_assignments').select('email').eq('role_id', base.id);
   if (error) throw error;
-
-  const onTeam = new Set((assigned ?? []).filter((a) => a.role_id === base.id).map((a) => a.email as string));
-  const emails = [...onTeam];
-  const rosterRes = emails.length
+  const emails = (assigned ?? []).map((a) => a.email as string);
+  const { data: roster, error: rosterError } = emails.length
     ? await supabase.from('roster').select('email, name').in('email', emails)
     : { data: [], error: null };
-  if (rosterRes.error) throw rosterRes.error;
-
-  const names = new Map((rosterRes.data ?? []).map((r) => [r.email as string, (r.name as string) || '']));
+  if (rosterError) throw rosterError;
 
   // Someone removed from the roster keeps their role rows but drops off the team page
-  const members = emails
-    .filter((email) => names.has(email))
-    .map((email) => ({
-      email,
-      name: names.get(email) || email,
-      positionIds: (assigned ?? [])
-        .filter((a) => a.email === email && positionIds.has(a.role_id as string))
-        .map((a) => a.role_id as string),
-    }))
+  const members = (roster ?? [])
+    .map((r) => ({ email: r.email as string, name: (r.name as string) || (r.email as string) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-
-  return { team, baseRoleId: base.id, positions, members };
+  return { team, baseRoleId: base.id, members };
 }
 
 /** Create a team and its base role. */

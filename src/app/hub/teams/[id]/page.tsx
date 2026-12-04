@@ -55,7 +55,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           </ul>
         )}
       </Panel>
-      <TeamWorkspace initial={detail} canManage={canManage} myPermissions={user.permissions} />
+      <TeamWorkspace initial={detail} canManage={canManage} />
     </div>
   );
 }

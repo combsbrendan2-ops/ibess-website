@@ -11,7 +11,7 @@ export default async function RolesPage() {
     <div className="space-y-8">
       <PageHeader
         title="Roles"
-        description="Each role is a set of permissions. Give people roles from the cohort roster. Changes apply on each person’s next page load."
+        description="Choose what each role sees in the hub and what it can do there, and who holds it. Teams and their roles are grouped on the left. Changes apply on each person’s next page load."
       />
       {can(user.permissions, 'roles.manage') ? (
         <RolesManager permissions={user.permissions} />

@@ -1,22 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPositionName, cleanTeamText, positionLabel, positionRoleName, renamedRole } from './teams';
+import { cleanTeamRoleName, cleanTeamText, renamedRole, teamRoleLabel, teamRoleName } from './teams';
 
-test('position role names round-trip', () => {
-  const stored = positionRoleName('Finance Team', 'Lead');
+test('team role names round-trip', () => {
+  const stored = teamRoleName('Finance Team', 'Lead');
   assert.equal(stored, 'Finance Team: Lead');
-  assert.equal(positionLabel('Finance Team', stored), 'Lead');
+  assert.equal(teamRoleLabel('Finance Team', stored), 'Lead');
 });
 
-test('renaming a team renames its base role and positions only', () => {
+test('renaming a team renames its base role and its roles only', () => {
   assert.equal(renamedRole('Finance Team', 'Finance', 'Finance Team'), 'Finance');
   assert.equal(renamedRole('Finance Team', 'Finance', 'Finance Team: Lead'), 'Finance: Lead');
   assert.equal(renamedRole('Finance Team', 'Finance', 'Finance Team Extra'), 'Finance Team Extra');
 });
 
-test('names are cleaned and colons are dropped from positions', () => {
-  assert.deepEqual(cleanPositionName('  Lead:  Analyst '), { name: 'Lead Analyst' });
-  assert.ok('error' in cleanPositionName('   '));
+test('names are cleaned and colons are dropped from team roles', () => {
+  assert.deepEqual(cleanTeamRoleName('  Lead:  Analyst '), { name: 'Lead Analyst' });
+  assert.ok('error' in cleanTeamRoleName('   '));
   assert.ok('error' in cleanTeamText({ name: '' }));
   assert.deepEqual(cleanTeamText({ name: ' A   B ' }), { name: 'A B', description: undefined });
 });
