@@ -59,7 +59,7 @@ export const PERMISSIONS: Record<Permission, PermissionInfo> = {
   },
   'roster.edit': {
     label: 'Edit the roster',
-    description: 'Add or remove the emails that can sign in.',
+    description: 'Add or remove the emails that can sign in. Also opens the Onboarding settings page.',
     group: 'Roster',
     implies: ['hub.access', 'roster.view', 'view.members'],
   },

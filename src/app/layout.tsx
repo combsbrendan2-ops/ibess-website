@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s | IBESS",
   },
   description:
-    "IBESS is a student society for people who want to understand both how a product works and why it should exist.",
+    "The Integrated Business and Engineering student society at the University of Michigan.",
   openGraph: { siteName: "IBESS", type: "website" },
 };
 

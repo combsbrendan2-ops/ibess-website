@@ -2,7 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { isAlumni, type AlumniOverride } from './alumni';
-import type { DirectoryPerson, DirectorySettings, Experience, MemberProfile, RequiredField } from './types';
+import { normalizeQuestions } from './onboarding-flow';
+import type { DirectoryPerson, DirectorySettings, Experience, MemberProfile, QuestionKey, RequiredField, SkipMode } from './types';
 
 const BUCKET = 'headshots';
 
@@ -266,25 +267,63 @@ export async function saveMemberStatus(
 }
 
 const MODES: DirectorySettings['onboarding_mode'][] = ['nudge', 'required', 'optional'];
+const SKIP: SkipMode[] = ['optional', 'any', 'none'];
 
 export async function loadSettings(): Promise<DirectorySettings> {
   const { data, error } = await getSupabase()
     .from('directory_settings')
-    .select('onboarding_mode, required_fields')
+    .select('onboarding_mode, required_fields, onboarding_questions, onboarding_skip_mode')
     .eq('id', 1)
     .maybeSingle();
   if (error) throw error;
   const mode = data?.onboarding_mode as DirectorySettings['onboarding_mode'] | undefined;
+  const skip = data?.onboarding_skip_mode as SkipMode | undefined;
   return {
     onboarding_mode: mode && MODES.includes(mode) ? mode : 'nudge',
     required_fields: (data?.required_fields as RequiredField[] | undefined) ?? ['photo', 'majors', 'grad_year'],
+    onboarding_questions: normalizeQuestions(data?.onboarding_questions),
+    onboarding_skip_mode: skip && SKIP.includes(skip) ? skip : 'optional',
   };
 }
 
-export async function saveSettings(s: DirectorySettings): Promise<void> {
+/** Writes only the settings given, leaving the rest as they are. */
+export async function saveSettings(s: Partial<DirectorySettings>): Promise<void> {
+  const row: Record<string, unknown> = { id: 1 };
+  for (const k of ['onboarding_mode', 'required_fields', 'onboarding_questions', 'onboarding_skip_mode'] as const) {
+    if (s[k] !== undefined) row[k] = s[k];
+  }
+  const { error } = await getSupabase().from('directory_settings').upsert(row, { onConflict: 'id' });
+  if (error) throw error;
+}
+
+/** When the person finished onboarding (null if not yet) and the flow questions they've answered or skipped. */
+export async function loadOnboardingState(email: string): Promise<{ onboarded_at: string | null; seen: string[] }> {
+  const { data, error } = await getSupabase()
+    .from('member_profiles')
+    .select('onboarded_at, onboarding_seen')
+    .eq('email', email)
+    .maybeSingle();
+  if (error) throw error;
+  return { onboarded_at: (data?.onboarded_at as string | null) ?? null, seen: (data?.onboarding_seen as string[] | null) ?? [] };
+}
+
+/** Records a flow question as answered or skipped, so a refresh doesn't ask it again. */
+export async function markSeen(email: string, key: QuestionKey): Promise<void> {
+  const { seen } = await loadOnboardingState(email);
+  if (seen.includes(key)) return;
   const { error } = await getSupabase()
-    .from('directory_settings')
-    .upsert({ id: 1, onboarding_mode: s.onboarding_mode, required_fields: s.required_fields }, { onConflict: 'id' });
+    .from('member_profiles')
+    .upsert({ email, onboarding_seen: [...seen, key] }, { onConflict: 'email' });
+  if (error) throw error;
+}
+
+/** Marks the flow finished. Keeps the first finish time. */
+export async function markOnboarded(email: string): Promise<void> {
+  const { onboarded_at } = await loadOnboardingState(email);
+  if (onboarded_at) return;
+  const { error } = await getSupabase()
+    .from('member_profiles')
+    .upsert({ email, onboarded_at: new Date().toISOString() }, { onConflict: 'email' });
   if (error) throw error;
 }
 

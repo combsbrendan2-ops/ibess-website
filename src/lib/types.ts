@@ -124,7 +124,17 @@ export type DirectoryPerson = MemberProfile & {
   alumni_override?: 'alumni' | 'member' | null;
 };
 
+/** One step of the first-sign-in flow. Every profile field has one, plus privacy. */
+export type QuestionKey = RequiredField | 'privacy';
+
+export type OnboardingQuestion = { key: QuestionKey; enabled: boolean; title: string; help: string };
+
+/** Which flow questions get a Skip button: optional ones, any, or none. */
+export type SkipMode = 'optional' | 'any' | 'none';
+
 export type DirectorySettings = {
   onboarding_mode: 'nudge' | 'required' | 'optional';
   required_fields: RequiredField[];
+  onboarding_questions: OnboardingQuestion[];
+  onboarding_skip_mode: SkipMode;
 };

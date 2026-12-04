@@ -403,7 +403,7 @@ export default function RolesManager({ permissions: mine }: { permissions: Permi
 
                 <section className="space-y-3">
                   <h3 className={labelClass}>Board tools</h3>
-                  {PANELS.filter((p) => p.section === 'board').map(panelCard)}
+                  {PANELS.filter((p) => p.section === 'board' && p.editorCard !== false).map(panelCard)}
                 </section>
 
                 <p role="alert" className="text-sm text-alert empty:hidden">{error}</p>

@@ -15,6 +15,8 @@ export type Panel = {
   section: 'hub' | 'board';
   view: Permission;
   details: Permission[];
+  /** False for a page that shares another panel's permission, so the Roles editor doesn't show a second switch for it. */
+  editorCard?: boolean;
 };
 
 export const PANELS: Panel[] = [
@@ -29,6 +31,8 @@ export const PANELS: Panel[] = [
   { id: 'calendar-sync', label: 'Calendar sync', href: '/hub/admin/calendar', section: 'board', view: 'calendar.manage', details: [] },
   { id: 'roles', label: 'Roles', href: '/hub/admin/roles', section: 'board', view: 'roles.manage', details: ['roles.assign'] },
   { id: 'hub-tabs', label: 'Hub tabs', href: '/hub/admin/tabs', section: 'board', view: 'hub.tabs.edit', details: [] },
+  // Opens with "Edit the roster" (a Members ability), so it has no switch of its own
+  { id: 'onboarding', label: 'Onboarding', href: '/hub/admin/onboarding', section: 'board', view: 'roster.edit', details: [], editorCard: false },
 ];
 
 export const panelById = (id: string) => PANELS.find((p) => p.id === id);

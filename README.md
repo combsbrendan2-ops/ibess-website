@@ -17,7 +17,9 @@ Site for the Integrated Business and Engineering Student Society, the IBE cohort
 - **Calendar** (`/hub/calendar`, a section of the hub; the overview's Calendar panel links to it): day, week, month and schedule views that work like Google Calendar. Editors click or drag on the grid to create an event, drag events to move them, drag their bottom edge to change the length, and use the full editor for location, description, color and repeats (including “this event / this and following / all events”). Keyboard shortcuts match Google Calendar (`C`, `T`, `D`/`W`/`M`/`A`, `J`/`K`, `E`, `Delete`, `?`). Members see everything and can add any event to their own Google Calendar.
 - **Board tools** (`src/app/hub/admin`):
   - Applications: approve or deny requests to join
-  - Members (`/hub/members`, replaces the old Cohort roster): add people (paste one per line), remove them, and give or take away roles (one person or many at once). With “Edit the roster” the board can also edit anyone's profile, hide a profile from the directory, set a person's class year, override alumni status, and choose the onboarding mode and which profile fields are required.
+  - Members (`/hub/members`, replaces the old Cohort roster): add people (paste one per line), remove them, and give or take away roles (one person or many at once). With “Edit the roster” the board can also edit anyone's profile, hide a profile from the directory, set a person's class year, override alumni status. The **Onboarding settings** button links to the Onboarding page.
+  - Onboarding (`/hub/admin/onboarding`, with “Edit the roster”): turn the first-sign-in questions on or off, drag them into order, reword them, preview the flow, and choose the follow-up mode and which profile fields are required.
+  - Dev (admins only): view the hub as a role, and choose which onboarding questions can be skipped (optional only, any, or none).
   - Run elections: create elections and positions, approve candidates, open and close voting, delete elections (published ones need their title typed to confirm)
   - Roles: Discord-style editor. Pick a role, then set what it sees and can do per panel, and who holds it (see below)
   - Hub tabs: create, rename, reorder and delete tabs; post, edit, reorder and delete announcements and links on them and on Overview; choose which roles see each tab
@@ -55,7 +57,7 @@ Built-in roles:
 
 The setup also creates **Executive board** (edit the roster, review applications, and edit the calendar). It can be edited or deleted like any custom role. To let another role edit the calendar, give it “Edit the calendar” on the Roles page.
 
-Onboarding: the board chooses whether members are reminded to finish their profile (default), required to finish it before using the rest of the hub, or left alone, and which fields count (default: photo, major and graduation year). People who can edit the roster are never blocked.
+Onboarding: the first time a new member opens the hub, a full-screen flow asks one question at a time (photo, class year, majors, clubs, field interests, experience, LinkedIn, contact privacy). Only questions their profile doesn't already answer are asked, each answer saves as it's given, and it ends with a “Welcome to IBESS” animation before revealing the hub. The photo always offers Add later, which keeps the Google picture. Everyone with a profile when this shipped counts as onboarded already. Afterwards, the board's follow-up mode applies to missing required fields (default: photo, major and graduation year): a banner (default), the flow again with no skipping (Require), or nothing. People who can edit the roster can always finish later. Re-run `supabase/schema.sql` to add the onboarding columns.
 
 Nobody can give more access than they have: assigning a role, or adding or removing a permission on a role, needs every permission involved. Access is re-checked on every request, so changes apply on each person's next page load.
 

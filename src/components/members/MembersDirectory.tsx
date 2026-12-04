@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ArrowLeftIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/20/solid';
@@ -11,13 +12,12 @@ import AddPeopleForm from './AddPeopleForm';
 import AdminMemberControls from './AdminMemberControls';
 import BulkRoleBar from './BulkRoleBar';
 import MemberCard from './MemberCard';
-import OnboardingSettings from './OnboardingSettings';
 import ProfileForm from './ProfileForm';
 import ProfilePanel from './ProfilePanel';
 import SlideOver from './SlideOver';
 
 type DirectoryData = { people: DirectoryPerson[]; clubs: string[]; companies: string[] };
-type Tool = 'add' | 'settings' | null;
+type Tool = 'add' | null;
 type Filters = { cls: string; major: string; field: string; club: string; company: string };
 
 const ALL = '';
@@ -352,14 +352,9 @@ export default function MembersDirectory({
             </button>
           )}
           {canEdit && (
-            <button
-              type="button"
-              onClick={() => toggleTool('settings')}
-              aria-expanded={tool === 'settings'}
-              className={`${buttonClass.secondary} h-10 py-0`}
-            >
-              Directory settings
-            </button>
+            <Link href="/hub/admin/onboarding" className={`${buttonClass.secondary} h-10 py-0`}>
+              Onboarding settings
+            </Link>
           )}
           {canAssign && (
             <button
@@ -375,7 +370,6 @@ export default function MembersDirectory({
       )}
 
       {canEdit && tool === 'add' && <AddPeopleForm onAdded={reload} onCancel={() => setTool(null)} />}
-      {canEdit && tool === 'settings' && <OnboardingSettings onClose={() => setTool(null)} />}
 
       <div className="space-y-3">
         <div>

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { headers } from 'next/headers';
+import { Suspense } from 'react';
 import HubNav from '@/components/hub/HubNav';
 import PreviewBanner from '@/components/hub/PreviewBanner';
 import { getCurrentUser } from '@/lib/session';
@@ -7,8 +7,9 @@ import { can } from '@/lib/roles';
 import { Notice } from '@/components/hub/ui';
 import { visibleTabsFor } from '@/lib/hub-tabs-db';
 import OnboardingGate from '@/components/members/OnboardingGate';
-import { loadOnboarding } from '@/lib/onboarding';
-import { onboardingGate } from '@/lib/profile';
+import { loadFlow } from '@/lib/onboarding';
+import { missingRequired } from '@/lib/profile';
+import OnboardingShell, { HubReadySignal } from '@/components/onboarding/OnboardingShell';
 
 export const metadata = { title: { default: 'Member hub', template: '%s | IBESS' } };
 
@@ -34,13 +35,10 @@ export default async function HubLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const { mode, missing } = await loadOnboarding(user.email);
+  const flow = await loadFlow(user.email);
+  const mode = flow.settings?.onboarding_mode ?? 'optional';
+  const missing = flow.person && flow.settings ? missingRequired(flow.person, flow.settings.required_fields) : [];
   const canEditRoster = can(user.permissions, 'roster.edit');
-  // Fast path on hard loads. Without the header we don't guess; the client gate handles it
-  const pathname = (await headers()).get('x-pathname');
-  if (pathname && onboardingGate({ mode, missing, pathname, canEditRoster }) === 'redirect') {
-    redirect('/hub/profile?required=1');
-  }
 
   const tabs = await visibleTabsFor(user.roleIds).catch((error) => {
     console.error('Could not load hub tabs:', error);
@@ -50,22 +48,34 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   return (
     <>
       {banner}
-      <div className="mx-auto grid grid-cols-[minmax(0,1fr)] gap-8 px-5 py-8 sm:px-8 lg:px-12 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
-        {/* The sidebar plays once when the hub first loads; it stays mounted between hub pages */}
-        <HubNav
-          tabs={tabs.map((t) => ({ id: t.id, title: t.title }))}
-          roleNames={user.roleNames}
-          permissions={user.permissions}
-          name={user.name}
-          email={user.email}
-          isAdmin={user.isAdmin}
-        />
-        {/* Each section's entrance runs from hub/template.tsx, so it replays on every switch */}
-        <main className="min-w-0">
-          <OnboardingGate mode={mode} missing={missing} canEditRoster={canEditRoster} />
-          {children}
-        </main>
-      </div>
+      {/* The onboarding overlay paints first; the hub streams in behind it, inert and waiting to play its entrance */}
+      <OnboardingShell
+        plan={flow.plan}
+        person={flow.person}
+        skipMode={flow.settings?.onboarding_skip_mode ?? 'optional'}
+        requiredFields={flow.settings?.required_fields ?? []}
+        canFinishLater={canEditRoster}
+      >
+        <div className="mx-auto grid grid-cols-[minmax(0,1fr)] gap-8 px-5 py-8 sm:px-8 lg:px-12 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
+          {/* The sidebar plays once when the hub first loads; it stays mounted between hub pages */}
+          <HubNav
+            tabs={tabs.map((t) => ({ id: t.id, title: t.title }))}
+            roleNames={user.roleNames}
+            permissions={user.permissions}
+            name={user.name}
+            email={user.email}
+            isAdmin={user.isAdmin}
+          />
+          {/* Each section's entrance runs from hub/template.tsx, so it replays on every switch */}
+          <main className="min-w-0">
+            <OnboardingGate mode={mode} missing={missing} />
+            <Suspense fallback={null}>
+              {children}
+              <HubReadySignal />
+            </Suspense>
+          </main>
+        </div>
+      </OnboardingShell>
     </>
   );
 }

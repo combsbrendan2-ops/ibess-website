@@ -150,7 +150,6 @@ export default function Constellation() {
           IBESS
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70 sm:text-xl">{SITE.tagline}</p>
-        <p className="mt-3 max-w-xl text-base leading-relaxed text-white/60">{SITE.mission}</p>
         <div className="pointer-events-auto mt-9 flex flex-wrap items-center gap-x-8 gap-y-5">
           <SignInAction className="inline-flex items-center gap-3 rounded-full bg-white px-6 py-3.5 font-semibold text-ink transition-colors hover:bg-white/85" />
           <ContactLink className="text-sm text-white/60 transition-colors hover:text-white" />
