@@ -170,16 +170,10 @@ test('missingRequired reports empty fields', () => {
 
 test('onboardingGate', () => {
   const m: ['photo'] = ['photo'];
-  const g = (mode: 'nudge' | 'required' | 'optional', missing: ['photo'] | [], pathname: string, canEditRoster = false) =>
-    onboardingGate({ mode, missing, pathname, canEditRoster });
-  assert.equal(g('required', m, '/hub/calendar'), 'redirect');
-  assert.equal(g('required', m, '/hub/profile'), 'banner');
-  assert.equal(g('required', m, '/hub/profile/edit'), 'banner');
-  assert.equal(g('required', m, '/hub/profileX'), 'redirect');
-  assert.equal(g('required', m, '/hub/calendar', true), 'banner');
-  assert.equal(g('nudge', m, '/hub/calendar'), 'banner');
-  assert.equal(g('optional', m, '/hub/calendar'), 'none');
-  assert.equal(g('required', [], '/hub/calendar'), 'none');
+  assert.equal(onboardingGate({ mode: 'required', missing: m }), 'banner');
+  assert.equal(onboardingGate({ mode: 'nudge', missing: m }), 'banner');
+  assert.equal(onboardingGate({ mode: 'optional', missing: m }), 'none');
+  assert.equal(onboardingGate({ mode: 'required', missing: [] }), 'none');
 });
 
 test('checkPhotoUpload', () => {

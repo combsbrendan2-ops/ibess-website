@@ -234,3 +234,14 @@ div:has(> [aria-modal='true']) {
     animation: none;
   }
 }
+
+/* While the onboarding overlay is up, the hub waits at the start of its entrance; it plays as the overlay leaves */
+.onboarding-pending .hub-enter,
+.onboarding-pending .hub-section {
+  animation-play-state: paused;
+}
+
+/* The modal fade above would make the overlay's parent a stacking context and trap it under the sticky header */
+div:has(> .onboarding-overlay) {
+  animation: none;
+}
