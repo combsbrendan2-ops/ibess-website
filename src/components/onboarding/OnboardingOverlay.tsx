@@ -6,7 +6,7 @@ import { canSkip } from '@/lib/onboarding-flow';
 import type { DirectoryPerson, OnboardingQuestion, RequiredField, SkipMode } from '@/lib/types';
 import { buttonClass } from '@/components/hub/ui';
 import { QuestionInput, profileBody, toAnswers, validate, type Answers } from './questions';
-import WelcomeFinale from './WelcomeFinale';
+import WelcomeFinale, { FINALE_FADE, FINALE_FADE_DELAY, FINALE_REVEAL_AT } from './WelcomeFinale';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const SHIFT = 40; // px a question travels as it enters or leaves
@@ -89,8 +89,10 @@ export default function OnboardingOverlay({
 
   const leave = (done: boolean) => {
     setFinished(done);
-    onReveal();
     setPhase('leaving');
+    // After the finale, the hub's entrance starts once the ring has begun to open, so it plays where it can be seen
+    if (done && kind === 'first-run' && !reduced) window.setTimeout(onReveal, FINALE_REVEAL_AT * 1000);
+    else onReveal();
   };
 
   const next = async () => {
@@ -208,17 +210,23 @@ export default function OnboardingOverlay({
       aria-modal="true"
       aria-label={preview ? 'Onboarding preview' : 'Set up your profile'}
       onKeyDown={trapTab}
-      className="onboarding-overlay fixed inset-0 z-[100] overflow-y-auto bg-paper"
+      className={`onboarding-overlay fixed inset-0 z-[100] overflow-y-auto ${phase === 'leaving' && finished && kind === 'first-run' ? '' : 'bg-paper'}`}
       style={{ animation: 'none' }}
       initial={false}
-      animate={phase === 'leaving' ? (reduced || !finished || kind === 'require' ? { opacity: 0 } : { y: '-100%' }) : { opacity: 1, y: 0 }}
-      transition={phase === 'leaving' ? { duration: reduced ? 0.2 : finished && kind === 'first-run' ? 0.72 : 0.3, ease: [0.76, 0, 0.24, 1] } : { duration: 0 }}
+      animate={phase === 'leaving' ? { opacity: 0 } : { opacity: 1 }}
+      transition={
+        phase === 'leaving'
+          ? finished && kind === 'first-run' && !reduced
+            ? { delay: FINALE_FADE_DELAY, duration: FINALE_FADE, ease: [0.4, 0, 0.2, 1] }
+            : { duration: reduced ? 0.2 : 0.3, ease: [0.4, 0, 0.2, 1] }
+          : { duration: 0 }
+      }
       onAnimationComplete={() => {
         if (phase === 'leaving') onClose(finished);
       }}
     >
       {/* Progress along the top */}
-      <div className="fixed inset-x-0 top-0 z-10 h-1 bg-rule/60" aria-hidden>
+      <div className={`fixed inset-x-0 top-0 z-10 h-1 bg-rule/60 transition-opacity duration-300 ${phase === 'questions' ? '' : 'opacity-0'}`} aria-hidden>
         <motion.div
           className="h-full origin-left bg-ink"
           initial={false}
@@ -228,7 +236,7 @@ export default function OnboardingOverlay({
       </div>
 
       <div className="flex min-h-full flex-col px-5 pb-10 pt-8 sm:px-8">
-        <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-4 text-sm text-slate">
+        <div className={`mx-auto flex w-full max-w-xl items-center justify-between gap-4 text-sm text-slate ${phase === 'questions' ? '' : 'invisible'}`}>
           <span>
             {preview && <span className="mr-2 rounded bg-amber-soft px-2 py-0.5 font-semibold text-amber">Preview</span>}
             {phase === 'questions' && `${index + 1} of ${total}`}
