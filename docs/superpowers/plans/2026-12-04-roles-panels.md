@@ -94,6 +94,15 @@
 - [ ] **Step 4:** Verify with a throwaway page (`src/app/rolestest/page.tsx`, deleted before commit) rendering `RolesManager` against a stubbed `fetch`, driven by a Playwright script: toggle Calendar off → its detail checkboxes disappear and Save enables; toggle a detail on → Visible turns on; a team role's name field is read-only; Admin's switches are all on and disabled; `tsc`/`lint` clean.
 - [ ] **Step 5:** `npm run lint && npm test && next build` pass. Commit `Rebuild the Roles page around panels`.
 
+### Task 4b: Teams and people on the Roles page (amendment)
+
+**Files:** Create `src/app/api/admin/people/route.ts`, `src/app/api/admin/roles/[id]/members/route.ts`, `src/components/hub/PeoplePicker.tsx`, `src/components/hub/admin/RoleMembers.tsx`; modify `src/app/api/admin/roles/route.ts` (POST accepts `teamId`), `src/app/api/admin/roles/[id]/route.ts` (team-role rename/delete rules), `src/components/hub/admin/RoleList.tsx` (new team / rename / delete team / new role in team), `src/components/hub/teams/TeamWorkspace.tsx` (remove Positions, use picker), `src/lib/teams.ts`, `src/lib/teams-db.ts`; delete `src/app/api/teams/[id]/positions/**`.
+
+- [ ] Pure helpers with tests: `teamRoleName(team, role)`, `teamRoleLabel(team, roleName)` (renamed from position*), `escapeSearch(q)` for the roster query.
+- [ ] People search: roster `name`/`email` ilike, at most 8, falling back to `users.name`; requires any of `roles.assign`, `teams.manage`, `scheduling.manage`.
+- [ ] PeoplePicker is an ARIA combobox (debounced fetch, arrows/Enter/Esc), RoleMembers shows chips and applies immediately via `/api/admin/role-assignments`.
+- [ ] Verify with a stubbed-fetch page + Playwright (typing filters, Enter picks, chip removes), then `tsc`, `lint`, `test`, `build`.
+
 ### Task 5: Docs and ship check
 
 **Files:** Modify `README.md` (Roles and permissions section: panels, View permissions, migration note), `docs/superpowers/specs/2026-12-04-roles-panels-design.md` (record the marker-based migration decision).

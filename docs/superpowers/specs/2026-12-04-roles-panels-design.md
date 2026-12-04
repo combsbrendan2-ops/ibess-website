@@ -36,3 +36,9 @@ Per-person overrides, Discord-style role hierarchy/ordering, restyling poll/team
 ## Left to the builder
 - Migration idempotency: re-running the schema must not re-grant a `view.*` permission an admin removed. Use a one-time marker (an `app_settings` flag) or add `view.*` only when the role has none of them.
 - Exact copy and styling, consistent with existing hub UI.
+
+## Amendment (2026-12-04, same day)
+- **Teams are created, renamed and deleted from the Roles page** (team groups in the role list get these controls; needs `teams.manage`). The Teams hub page keeps the member list and polls.
+- **"Positions" is removed from teams** (UI, API and wording). A team has a base role (membership); any other role for a team is just a role created inside that team's group on the Roles page ("New role in this team"). Stored as `Team: Role`, shown without the prefix, renamable and deletable on the Roles page; only the base role's name and deletion are tied to the team.
+- **Role membership by search:** a role's editor has a Members section: holders shown as removable chips and a combobox that searches the roster by name or email, with a dropdown of matches (like an email "To" field). Adding or removing applies immediately. The same picker replaces the "paste emails" box when adding people to a team. Needs `roles.assign` (roles) or `teams.manage` (teams). Picker offers roster people only.
+- New endpoint `GET /api/admin/people?q=` (roster search, max 8) for people who can assign roles, manage teams or run polls; `GET /api/admin/roles/[id]/members` lists holders.
