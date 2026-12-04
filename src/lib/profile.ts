@@ -220,15 +220,16 @@ export function missingRequired(
   return required.filter((k) => !filled[k]);
 }
 
+/**
+ * The banner for members whose profile is missing required fields. Under
+ * Require, the onboarding overlay asks for them instead of redirecting; the
+ * banner covers anyone who chose Finish later.
+ */
 export function onboardingGate(args: {
   mode: DirectorySettings['onboarding_mode'];
   missing: RequiredField[];
-  pathname: string;
-  canEditRoster: boolean;
-}): 'none' | 'banner' | 'redirect' {
-  if (args.mode === 'optional' || args.missing.length === 0) return 'none';
-  if (args.mode === 'required' && !args.canEditRoster && args.pathname !== '/hub/profile' && !args.pathname.startsWith('/hub/profile/')) return 'redirect';
-  return 'banner';
+}): 'none' | 'banner' {
+  return args.mode === 'optional' || args.missing.length === 0 ? 'none' : 'banner';
 }
 
 export function checkPhotoUpload(type: string, size: number): string | null {

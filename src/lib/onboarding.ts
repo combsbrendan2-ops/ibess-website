@@ -1,4 +1,4 @@
-import { loadOnboardingState, loadProfile, loadSettings } from './members-db';
+import { loadOnboardingState, loadProfile, loadSettings, markOnboarded } from './members-db';
 import { planFor, type FlowPlan } from './onboarding-flow';
 import { missingRequired } from './profile';
 import type { DirectoryPerson, DirectorySettings, RequiredField } from './types';
@@ -27,7 +27,12 @@ export async function loadFlow(email: string): Promise<{ plan: FlowPlan; person:
   try {
     const [settings, person, state] = await Promise.all([loadSettings(), loadProfile(email), loadOnboardingState(email)]);
     if (!person) return { plan: { kind: 'none' }, person: null, settings };
-    return { plan: planFor({ person, onboardedAt: state.onboarded_at, seen: state.seen, settings }), person, settings };
+    const plan = planFor({ person, onboardedAt: state.onboarded_at, seen: state.seen, settings });
+    // A new member whose profile already answers everything counts as onboarded, with no flow
+    if (plan.kind === 'none' && state.onboarded_at === null) {
+      await markOnboarded(email).catch((error) => console.error('Could not mark onboarding done:', error));
+    }
+    return { plan, person, settings };
   } catch (error) {
     console.error('Could not load the onboarding flow:', error);
     return { plan: { kind: 'none' }, person: null, settings: null };
